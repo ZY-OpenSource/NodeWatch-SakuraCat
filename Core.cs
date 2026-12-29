@@ -10,6 +10,20 @@ using System.Threading;
 using System.Threading.Tasks;
 using Map = System.Collections.Generic.Dictionary<string, object>;
 
+// Preserve the exact controller name even if two labels look identical.
+sealed class NodeLabel
+{
+    static readonly Regex Flag = new Regex(@"(?:\uD83C[\uDDE6-\uDDFF]){2}\uFE0F?[ \t]*");
+    public readonly string Name;
+    public NodeLabel(string name) { Name = name; }
+    public static string Display(string text)
+    {
+        return Flag.Replace(text, m => "[" + (char)('A' + m.Value[1] - '\uDDE6')
+            + (char)('A' + m.Value[3] - '\uDDE6') + "] ");
+    }
+    public override string ToString() { return Display(Name); }
+}
+
 static class Policy
 {
     public const string Group = "节点选择";

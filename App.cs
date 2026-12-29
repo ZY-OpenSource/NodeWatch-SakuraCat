@@ -52,7 +52,7 @@ class MonitorForm : Form
         var line = DateTime.Now.ToString("MM-dd HH:mm:ss") + "  " + text + Environment.NewLine;
         if (log.TextLength > 45000)
             log.Clear();
-        log.AppendText(line);
+        log.AppendText(NodeLabel.Display(line));
         try
         {
             string path = FileAt("运行.log");
@@ -94,15 +94,15 @@ class MonitorForm : Form
         nodes.BeginUpdate();
         nodes.Items.Clear();
         foreach (string n in s.Nodes)
-            nodes.Items.Add(n, all.Checked || pool.Contains(n));
+            nodes.Items.Add(new NodeLabel(n), all.Checked || pool.Contains(n));
         nodes.EndUpdate();
-        status.Text = "当前  " + s.Current + "     ·     非香港实体节点 " + s.Nodes.Count;
+        status.Text = "当前  " + NodeLabel.Display(s.Current) + "     ·     非香港实体节点 " + s.Nodes.Count;
     }
     void SavePool()
     {
         if (!all.Checked)
         {
-            var sel = new HashSet<string>(nodes.CheckedItems.Cast<string>());
+            var sel = new HashSet<string>(nodes.CheckedItems.Cast<NodeLabel>().Select(label => label.Name));
             if (sel.Count == 0)
                 throw new Exception("请至少勾选一个节点");
             pool = sel;
@@ -218,12 +218,12 @@ class MonitorForm : Form
                     ct.ThrowIfCancellationRequested();
                     for (int j = 0; j < batch.Length; j++)
                         times[batch[j]] = results[j];
-                    status.Text = "检测中  " + times.Count + " / " + list.Count + "     ·     当前 " + s.Current;
+                    status.Text = "检测中  " + times.Count + " / " + list.Count + "     ·     当前 " + NodeLabel.Display(s.Current);
                 }
                 int current;
                 string state = !times.TryGetValue(s.Current, out current) ? "池外，保持手选" : current == 0 ? "超时" : current < 0 ? "未知" : current + " ms";
                 var valid = times.Where(x => x.Value > 0).OrderBy(x => x.Value).ToList();
-                status.Text = "当前 " + s.Current + "  " + state + "    ·    可用 " + valid.Count + " / " + list.Count;
+                status.Text = "当前 " + NodeLabel.Display(s.Current) + "  " + state + "    ·    可用 " + valid.Count + " / " + list.Count;
                 Log(status.Text + "，超时 " + times.Values.Count(v => v == 0) + "，未知 " + times.Values.Count(v => v < 0));
                 if (valid.Count > 0)
                     Log("最低延迟 " + valid[0].Key + "  " + valid[0].Value + " ms");
@@ -239,7 +239,7 @@ class MonitorForm : Form
                     return;
                 await api.Switch(s, target);
                 Log("已确认切换到 " + target);
-                status.Text = "已切换到 " + target;
+                status.Text = "已切换到 " + NodeLabel.Display(target);
             }
         }
         catch (OperationCanceledException) { if (!ct.IsCancellationRequested) Log("控制接口响应超时，跳过本轮"); }
@@ -256,7 +256,7 @@ class MonitorForm : Form
     public MonitorForm()
     {
         Directory.CreateDirectory(Folder);
-        Text = "樱花猫节点监测  ·  NodeWatch 0.1.1";
+        Text = "樱花猫节点监测  ·  NodeWatch 0.1.2";
         Font = new Font("Microsoft YaHei UI", 9);
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);

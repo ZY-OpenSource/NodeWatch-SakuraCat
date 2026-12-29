@@ -140,6 +140,12 @@ class Check
             bool skip = false;
             try { await c.Read(); } catch { skip = true; }
             Ok(skip);
+            var label = new NodeLabel("🇸🇬新加坡-IEPL 01");
+            Ok(label.ToString() == "[SG] 新加坡-IEPL 01");
+            Ok(label.Name == "🇸🇬新加坡-IEPL 01");
+            Ok(NodeLabel.Display("当前 🇩🇪 德国-IEPL 01") == "当前 [DE] 德国-IEPL 01");
+            Ok(NodeLabel.Display("🇹🇼台湾 → 🇯🇵日本") == "[TW] 台湾 → [JP] 日本");
+            Ok(NodeLabel.Display("TW|台湾 💎") == "TW|台湾 💎");
             Console.WriteLine(count + " checks passed");
         }
     }
