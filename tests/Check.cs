@@ -35,8 +35,11 @@ class Mock : HttpMessageHandler
     public string current = "🇸🇬新加坡-进阶IEPL 04";
     public string mode = "rule", global = "JP|日本-直连";
     public int puts, updates;
+    public string requiredKey;
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage q, CancellationToken ct)
     {
+        if (requiredKey != null && q.Headers.Authorization?.ToString() != "Bearer " + requiredKey)
+            return new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("") };
         string path = Uri.UnescapeDataString(q.RequestUri.AbsolutePath);
         string result = "{}";
         var code = HttpStatusCode.OK;
@@ -98,6 +101,29 @@ class Check
     }
     static async Task Main()
     {
+        var args = new[] { "core.exe", "-d", @"C:\Sakura Cat" };
+        var config = new[] { "mixed-port: 7890", "external-controller: '127.0.0.1:9988' # local", "secret: \"demo#key\"", "  secret: ignored" };
+        var owned = new[] { 7890, 9988 };
+        var detected = Endpoint.Parse(args, config, owned);
+        Ok(Endpoint.Option(args, "d") == @"C:\Sakura Cat");
+        Ok(detected.Port == 9988 && detected.Key == "demo#key");
+        Ok(Endpoint.Parse(args, config, new[] { 7890 }) == null);
+        Ok(Endpoint.Parse(args, new[] { "mixed-port: 7890" }, owned) == null);
+        Ok(Endpoint.Parse(args, new[] { "external-controller: remote.test:9988" }, owned) == null);
+        Ok(Endpoint.Parse(args, new[] { "external-controller: localhost:9988", "secret: ''" }, owned).Key == "");
+        var cli = Endpoint.Parse(new[] { "core", "--ext-ctl=:9999", "-secret", "alternate" }, config, new[] { 9999 });
+        Ok(cli.Port == 9999 && cli.Key == "alternate");
+        Ok(Endpoint.Unique(new[] { detected, cli }) == null);
+        Ok(Endpoint.Unique(new[] { detected, new Endpoint(9988, "conflict") }) == null);
+        Ok(Endpoint.Unique(new[] { detected, detected }) == detected);
+        var secured = new Mock { requiredKey = "demo#key" };
+        using (var api = new Controller(detected.Port, detected.Key, CancellationToken.None, secured))
+            Ok((await api.Read()).Group == "节点选择" && secured.puts == 0 && secured.updates == 0);
+        bool rejected = false;
+        using (var api = new Controller(9988, "incorrect", CancellationToken.None, new Mock { requiredKey = "demo#key" }))
+            try { await api.Read(); }
+            catch (Exception ex) { rejected = ex.Message.Contains("401") && !ex.Message.Contains("incorrect"); }
+        Ok(rejected);
         foreach (var n in new[] { "HK|中转", "🇭🇰线路", "香港", "Hong Kong", "HKG-01", "港服" })
             Ok(Policy.HongKong(n));
         var alerts = new Alerts();

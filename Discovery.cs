@@ -1,0 +1,71 @@
+using System;
+
+using System.Linq;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+
+sealed class Endpoint
+{
+    public readonly int Port;
+    public readonly string Key;
+    public Endpoint(int port, string key) { Port = port; Key = key; }
+
+    // Accept only simple top-level scalars. Never interpret proxy or provider keys.
+    static string Scalar(string line)
+    {
+        var m = Regex.Match(line, @"^\s*(?:""([^""\\]*)""|'([^']*)'|([^\s#'""{}\[\]]*))\s*(?:#.*)?$");
+        if (!m.Success) throw new FormatException();
+        return m.Groups[1].Value + m.Groups[2].Value + m.Groups[3].Value;
+    }
+
+    public static string Option(string[] args, string name)
+    {
+        string value = null;
+        for (int i = 1; i < args.Length; i++)
+        {
+            var arg = args[i].TrimStart('-');
+            if (!args[i].StartsWith("-")) continue;
+            if (arg == name)
+            {
+                if (++i >= args.Length) throw new FormatException();
+                value = args[i];
+            }
+            else if (arg.StartsWith(name + "=", StringComparison.Ordinal)) value = arg.Substring(name.Length + 1);
+        }
+        return value;
+    }
+
+    public static Endpoint Unique(IEnumerable<Endpoint> candidates)
+    {
+        var distinct = candidates.Where(x => x != null).GroupBy(x => new { x.Port, x.Key }).Take(2).ToArray();
+        return distinct.Length == 1 ? distinct[0].First() : null;
+    }
+
+    public static Endpoint Parse(string[] args, IEnumerable<string> lines, int[] ports)
+    {
+        string address = null, secret = null;
+        foreach (string line in lines)
+        {
+            var m = Regex.Match(line, @"^(external-controller|secret)\s*:(.*)$");
+            if (!m.Success) continue;
+            if (m.Groups[1].Value == "secret")
+            {
+                if (secret != null) return null;
+                secret = Scalar(m.Groups[2].Value);
+            }
+            else
+            {
+                if (address != null) return null;
+                address = Scalar(m.Groups[2].Value);
+            }
+        }
+        address = Option(args, "ext-ctl") ?? address;
+        secret = Option(args, "secret") ?? secret ?? "";
+        if (secret.Length > 1024 || secret.Any(c => c <= 32 || c >= 127)) return null;
+        if (string.IsNullOrEmpty(address)) return null;
+        var match = Regex.Match(address, @"^(?:127\.0\.0\.1|localhost|0\.0\.0\.0)?:(\d{1,5})$");
+        if (!match.Success || !int.TryParse(match.Groups[1].Value, out int port)
+            || port < 1 || port > 65535 || !ports.Contains(port)) return null;
+        return new Endpoint(port, secret);
+    }
+}
