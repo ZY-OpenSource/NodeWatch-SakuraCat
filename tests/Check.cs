@@ -33,18 +33,21 @@ static class Json
 class Mock : HttpMessageHandler
 {
     public string current = "🇸🇬新加坡-进阶IEPL 04";
+    public string mode = "rule", global = "JP|日本-直连";
     public int puts, updates;
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage q, CancellationToken ct)
     {
         string path = Uri.UnescapeDataString(q.RequestUri.AbsolutePath);
         string result = "{}";
         var code = HttpStatusCode.OK;
-        if (path == "/proxies")
+        if (path == "/configs") result = JsonSerializer.Serialize(new { mode });
+        else if (path == "/proxies")
         {
             var nodes = new[] { "自动节点", "香港自动", "日本自动", "🇭🇰香港-进阶IEPL 01", "🇸🇬新加坡-进阶IEPL 04", "TW|台湾-家宽", "JP|日本-直连" };
             var p = new Map();
             foreach (var n in nodes)
                 p[n] = new Map { { "type", n.Contains("自动") ? "URLTest" : "Trojan" }, { "provider-name", "樱花猫" } };
+            p["GLOBAL"] = new { type = "Selector", all = nodes, now = global };
             p["节点选择"] = new
             {
                 type = "Selector",
@@ -65,6 +68,7 @@ class Mock : HttpMessageHandler
             puts++;
             current = (string)Json.Read(await q.Content.ReadAsStringAsync())["name"];
         }
+        else if (path == "/proxies/GLOBAL" && q.Method == HttpMethod.Put) global = (string)Json.Read(await q.Content.ReadAsStringAsync())["name"];
         else if (path.EndsWith("/delay"))
         {
             if (path.Contains("新加坡"))
@@ -125,6 +129,17 @@ class Check
             mock.current = s.Current;
             await c.Switch(s, t);
             Ok(mock.current == t && mock.puts == 1);
+            mock.mode = "global";
+            var g = await c.Read();
+            Ok(g.Current == mock.global && g.Group == "GLOBAL");
+            await c.Switch(g, s.Current);
+            Ok(mock.global == s.Current && mock.current == t);
+            mock.global = "节点选择";
+            Ok((await c.Read()).Current == t);
+            mock.mode = "direct";
+            bool skip = false;
+            try { await c.Read(); } catch { skip = true; }
+            Ok(skip);
             Console.WriteLine(count + " checks passed");
         }
     }

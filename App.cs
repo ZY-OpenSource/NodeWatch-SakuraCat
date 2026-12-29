@@ -175,7 +175,7 @@ class MonitorForm : Form
                     bound = Binding();
                     PaintNodes(initial);
                     Persist();
-                    Log("读取成功。核对当前节点与樱花猫一致后再启动。");
+                    Log("读取成功 " + initial.Group + "。核对当前节点与樱花猫一致后再启动。");
                     return;
                 }
                 if (mode == 1)
@@ -191,7 +191,7 @@ class MonitorForm : Form
                 if (!initial.Same(s))
                 {
                     await Task.Delay(1500, ct);
-                    if (!s.Same(await api.Read()) || s.Current != initial.Current)
+                    if (!s.Same(await api.Read()) || s.Group != initial.Group || s.Mode != initial.Mode || s.Current != initial.Current)
                         throw new Exception("列表或选择变化，保留原名单并跳过");
                 }
                 bound = Binding();
@@ -227,6 +227,7 @@ class MonitorForm : Form
                 Log(status.Text + "，超时 " + times.Values.Count(v => v == 0) + "，未知 " + times.Values.Count(v => v < 0));
                 if (valid.Count > 0)
                     Log("最低延迟 " + valid[0].Key + "  " + valid[0].Value + " ms");
+                Log("超时示例 " + (times.FirstOrDefault(x => x.Value == 0).Key ?? "无"));
                 var target = Policy.Target(s.Current, list, times);
                 if (mode == 1 || target == null)
                 {
@@ -255,7 +256,7 @@ class MonitorForm : Form
     public MonitorForm()
     {
         Directory.CreateDirectory(Folder);
-        Text = "樱花猫节点监测  ·  NodeWatch";
+        Text = "樱花猫节点监测  ·  NodeWatch 0.1.1";
         Font = new Font("Microsoft YaHei UI", 9);
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);

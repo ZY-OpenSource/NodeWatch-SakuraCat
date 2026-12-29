@@ -1,15 +1,15 @@
 # NodeWatch SakuraCat
 
-一个独立的 Windows 托盘工具，通过本机 Clash / Mihomo 兼容接口管理「节点选择」策略组。项目与樱花猫运营方无关联。
+一个独立的 Windows 托盘工具，通过本机 Clash / Mihomo 兼容接口管理当前模式对应的策略组。项目与樱花猫运营方无关联。
 
-**兼容性待实机确认。** 已交叉编译并通过模拟接口检查，尚未在 Windows 樱花猫客户端验证。客户端必须提供本地控制接口，单凭界面相似无法确定兼容。
+0.1.1 已在 Windows 樱花猫 1.6.2 全局模式下验证节点读取和测速。全局模式使用 GLOBAL，若它指向「节点选择」则跟随该组。规则模式使用「节点选择」，其他模式跳过。旧版 0.1.0 只支持「节点选择」，全局模式请使用新版。
 
 [下载 Windows 压缩包](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest/download/NodeWatch-SakuraCat-Windows.zip) · [版本说明与校验值](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest)
 
 ## 首次运行
 
 1. 将 Windows 压缩包解压到固定目录。运行环境为 Windows 10 / 11 和 .NET Framework 4.8。
-2. 启动客户端，在「节点选择」中选一个非香港的具体节点。
+2. 启动客户端，在当前模式下选一个非香港的具体节点。
 3. 打开 NodeWatchSakura.exe，填写本机控制端口和密钥。9090 仅为示例。控制端口和 HTTP、SOCKS 代理端口用途不同。
 4. 点「读取节点」，核对当前节点和名单。若无法读取，请先确认客户端开放了兼容接口。无需开放局域网访问。
 5. 点「只测速一次」检查结果。想缩小范围时，取消「全部非香港节点」并勾选节点，保存名单。

@@ -33,13 +33,13 @@ static class Policy
 }
 class State
 {
-    public string Current;
+    public string Current, Group, Mode;
     public List<string> Nodes = new List<string>();
     public HashSet<string> Providers = new HashSet<string>();
     public bool Complete = true;
     public bool Same(State s)
     {
-        return s.Current == Current && Nodes.SequenceEqual(s.Nodes);
+        return s.Mode == Mode && s.Group == Group && s.Current == Current && Nodes.SequenceEqual(s.Nodes);
     }
 }
 class Controller : IDisposable
@@ -101,11 +101,17 @@ class Controller : IDisposable
     }
     public async Task<State> Read()
     {
+        var mode = Str(await Request("configs"), "mode").ToLowerInvariant();
+        if (mode != "rule" && mode != "global")
+            throw new Exception("当前未使用规则或全局代理，跳过");
         var proxies = Obj(await Request("proxies"), "proxies");
-        var group = Obj(proxies, Policy.Group);
+        var nameOfGroup = Policy.Group;
+        if (mode == "global" && Str(Obj(proxies, "GLOBAL"), "now") != Policy.Group)
+            nameOfGroup = "GLOBAL";
+        var group = Obj(proxies, nameOfGroup);
         if (!string.Equals(Str(group, "type"), "Selector", StringComparison.OrdinalIgnoreCase))
             throw new Exception("节点选择不是手动选择组，停止");
-        var state = new State { Current = Str(group, "now") };
+        var state = new State { Group = nameOfGroup, Mode = mode, Current = Str(group, "now") };
         if (state.Current == "" || !(group["all"] is IEnumerable) || group["all"] is string)
             throw new Exception("无法读取节点选择");
         foreach (string name in (IEnumerable)group["all"])
@@ -162,9 +168,10 @@ class Controller : IDisposable
         if (!before.Nodes.Contains(target) || Policy.HongKong(target) || !before.Same(await Read()))
             throw new Exception("当前节点或名单已变，取消切换");
         stop.ThrowIfCancellationRequested();
-        await Request("proxies/" + Esc(Policy.Group), Json.Name(target));
+        await Request("proxies/" + Esc(before.Group), Json.Name(target));
         await Task.Delay(700, stop);
-        if ((await Read()).Current != target)
+        var after = await Read();
+        if (after.Group != before.Group || after.Mode != before.Mode || after.Current != target)
             throw new Exception("客户端未确认切换，请检查");
     }
 }
