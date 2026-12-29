@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <LangVersion>latest</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Deterministic>true</Deterministic>
+    <Version>0.1.0</Version>
+    <Product>NodeWatch SakuraCat</Product>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="App.cs;Core.cs;Json.cs" />
+    <Reference Include="System.Windows.Forms;System.Net.Http;System.Web.Extensions;System.Drawing;System.Security" />
+  </ItemGroup>
+</Project>

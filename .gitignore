@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+*.exe
+*.zip
+*.user
+*.log
+*.bak
+*.tmp
+settings.txt
+pool.txt
+.env*
+.DS_Store

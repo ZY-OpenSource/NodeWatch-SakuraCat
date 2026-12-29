@@ -1,0 +1,44 @@
+# NodeWatch SakuraCat
+
+一个独立的 Windows 托盘工具，通过本机 Clash / Mihomo 兼容接口管理「节点选择」策略组。项目与樱花猫运营方无关联。
+
+**兼容性待实机确认。** 已交叉编译并通过模拟接口检查，尚未在 Windows 樱花猫客户端验证。客户端必须提供本地控制接口，单凭界面相似无法确定兼容。
+
+[下载 Windows 压缩包](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest/download/NodeWatch-SakuraCat-Windows.zip) · [版本说明与校验值](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest)
+
+## 首次运行
+
+1. 将 Windows 压缩包解压到固定目录。运行环境为 Windows 10 / 11 和 .NET Framework 4.8。
+2. 启动客户端，在「节点选择」中选一个非香港的具体节点。
+3. 打开 NodeWatchSakura.exe，填写本机控制端口和密钥。9090 仅为示例。控制端口和 HTTP、SOCKS 代理端口用途不同。
+4. 点「读取节点」，核对当前节点和名单。若无法读取，请先确认客户端开放了兼容接口。无需开放局域网访问。
+5. 点「只测速一次」检查结果。想缩小范围时，取消「全部非香港节点」并勾选节点，保存名单。
+6. 点「启动监测」。需要自动启动时勾选「登录时启动」，客户端自身也需要设置自启。关闭窗口会收至托盘。
+
+详见 [使用说明](使用说明.txt)。
+
+## 切换规则
+
+每 5 分钟检测一轮。当前节点正常时保持连接，即使其他节点更快。池内当前节点测试返回超时、HTTP 504 或延迟 0 时，按本轮实测延迟选择最快的可用候选。控制接口异常、无可用节点、节点列表变化或用户在检测期间手动切换时跳过切换。
+
+- 香港节点按名称过滤，不能保证出口实际位置。自动策略组不参加测速。池外选择保留。
+- 仅尝试更新可识别的关联 HTTP 代理集合。没有此能力时使用客户端已有列表。
+- 程序仅向 127.0.0.1 发送控制请求，委托客户端通过节点访问 https://www.gstatic.com/generate_204 测速。请先核对本地控制服务归属。
+- 配置、名单、备份和日志保存在当前用户的 %LOCALAPPDATA%\\NodeWatchSakura 下。密钥由 Windows DPAPI 按用户加密。日志含节点名，提交问题前请脱敏，勿上传密钥或订阅地址。
+
+## 构建与检查
+
+安装 .NET 8 SDK，Windows 推荐安装 .NET Framework 4.8 Developer Pack。在项目根目录执行
+
+```powershell
+dotnet build NodeWatchSakura.csproj -c Release
+dotnet run --project tests/Check.csproj -c Release
+```
+
+构建输出位于 bin/Release/net48。测试使用内存模拟控制接口和独立的 .NET 8 JSON 适配器，覆盖节点筛选、超时判断、刷新及切换确认，不接触真实节点。测试不覆盖 Windows 界面、DPAPI 和实际客户端。
+
+App.cs 管理窗口、托盘和检测周期。Core.cs 包含筛选、切换策略与控制接口。Json.cs 提供 .NET Framework 的序列化适配。
+
+## 许可证
+
+[MIT](LICENSE)，允许使用、修改和再分发，分发时请保留版权与许可声明。

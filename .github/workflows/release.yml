@@ -1,0 +1,29 @@
+name: Publish Windows release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet build NodeWatchSakura.csproj -c Release
+      - run: dotnet run --project tests/Check.csproj -c Release
+      - name: Package and publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:GITHUB_REF_NAME
+          $zip = 'NodeWatch-SakuraCat-Windows.zip'
+          Compress-Archive -LiteralPath 'bin/Release/net48/NodeWatchSakura.exe','bin/Release/net48/NodeWatchSakura.exe.config','LICENSE','使用说明.txt' -DestinationPath $zip
+          "$((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower())  $zip" | Set-Content SHA256SUMS.txt -Encoding ascii
+          gh release create $tag $zip SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --verify-tag --title "NodeWatch SakuraCat $tag" --notes-file RELEASE.md
