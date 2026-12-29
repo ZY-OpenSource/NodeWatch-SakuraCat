@@ -24,6 +24,59 @@ sealed class NodeLabel
     public override string ToString() { return Display(Name); }
 }
 
+sealed class Alerts
+{
+    bool down;
+    long notified;
+    public bool Expired(long expiry, long now)
+    {
+        if (expiry <= 0) return false;
+        if (expiry > now) { notified = 0; return false; }
+        if (notified == expiry) return false;
+        notified = expiry;
+        return true;
+    }
+    public bool AllDown(Dictionary<string,int> results, int expected)
+    {
+        if (results.Values.Any(v => v > 0)) down = false;
+        if (down || expected <= 0 || results.Count != expected || results.Values.Any(v => v != 0)) return false;
+        down = true;
+        return true;
+    }
+    bool exhausted;
+    public bool UsedUp(bool? value)
+    {
+        if (!value.HasValue) return false;
+        bool changed = value.Value && !exhausted;
+        exhausted = value.Value;
+        return changed;
+    }
+}
+
+sealed class Plan
+{
+    public long Deadline;
+    public bool? Exhausted;
+    static long Number(Map info, string key)
+    {
+        object raw;
+        return (info.TryGetValue(key, out raw) || info.TryGetValue(key.ToLowerInvariant(), out raw))
+            && long.TryParse(Convert.ToString(raw), out long n) ? n : -1;
+    }
+    public static Plan Parse(Map provider)
+    {
+        var result = new Plan();
+        object data;
+        if ((!provider.TryGetValue("subscriptionInfo", out data) && !provider.TryGetValue("subscription-info", out data)) ||
+            !(data is Map info)) return result;
+        long seconds = Number(info, "Expire");
+        if (seconds >= 946684800 && seconds <= 253402300799) result.Deadline = seconds;
+        long total = Number(info, "Total"), up = Number(info, "Upload"), down = Number(info, "Download");
+        if (total > 0 && up >= 0 && down >= 0) result.Exhausted = down >= total - up;
+        return result;
+    }
+}
+
 static class Policy
 {
     public const string Group = "节点选择";
@@ -148,6 +201,16 @@ class Controller : IDisposable
         if (!state.Complete || state.Nodes.Count == 0)
             throw new Exception("可用列表不完整或没有非香港节点，已跳过");
         return state;
+    }
+    public async Task<Plan> ReadPlan(State s)
+    {
+        if (s.Providers.Count != 1) return new Plan();
+        try
+        {
+            var meta = Obj(await Request("providers/proxies"), "providers");
+            return Plan.Parse(Obj(meta, s.Providers.Single()));
+        }
+        catch (Exception) { stop.ThrowIfCancellationRequested(); return new Plan(); }
     }
     public async Task<bool> Refresh(State s)
     {

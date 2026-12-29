@@ -60,7 +60,7 @@ class Mock : HttpMessageHandler
             });
         }
         else if (path == "/providers/proxies")
-            result = "{\"providers\":{\"樱花猫\":{\"vehicleType\":\"HTTP\"}}}";
+            result = "{\"providers\":{\"樱花猫\":{\"vehicleType\":\"HTTP\",\"subscriptionInfo\":{\"Expire\":1800000000}}}}";
         else if (path == "/providers/proxies/樱花猫" && q.Method == HttpMethod.Put)
             updates++;
         else if (path == "/proxies/节点选择" && q.Method == HttpMethod.Put)
@@ -100,11 +100,49 @@ class Check
     {
         foreach (var n in new[] { "HK|中转", "🇭🇰线路", "香港", "Hong Kong", "HKG-01", "港服" })
             Ok(Policy.HongKong(n));
+        var alerts = new Alerts();
+        var r = new Dictionary<string,int>();
+        Ok(!alerts.AllDown(r, 0));
+        r["a"] = 0;
+        Ok(!alerts.AllDown(r, 2));
+        r["b"] = -1;
+        Ok(!alerts.AllDown(r, 2));
+        r["b"] = 0;
+        Ok(alerts.AllDown(r, 2));
+        Ok(!alerts.AllDown(r, 2));
+        r["a"] = 50;
+        Ok(!alerts.AllDown(r, 2));
+        r["a"] = 0;
+        Ok(alerts.AllDown(r, 2));
+        Ok(!alerts.Expired(0, 20));
+        Ok(!alerts.Expired(21, 20));
+        Ok(alerts.Expired(21, 21));
+        Ok(!alerts.Expired(21, 22));
+        Ok(alerts.Expired(30, 31));
+        Ok(Plan.Parse(new Map()).Deadline == 0);
+        Ok(Plan.Parse(new Map { {"subscriptionInfo", new Map { {"Expire", 0} }} }).Deadline == 0);
+        var info = new Map { {"Total",100}, {"Download",90} };
+        var provider = new Map { {"subscriptionInfo",info} };
+        Ok(Plan.Parse(provider).Exhausted == null);
+        info["Upload"] = 9;
+        Ok(Plan.Parse(provider).Exhausted == false);
+        info["Upload"] = 10;
+        Ok(alerts.UsedUp(Plan.Parse(provider).Exhausted));
+        Ok(!alerts.UsedUp(null));
+        Ok(!alerts.UsedUp(true));
+        Ok(!alerts.UsedUp(false));
+        Ok(alerts.UsedUp(true));
+        info["Total"] = 0;
+        Ok(Plan.Parse(provider).Exhausted == null);
+        info["Total"] = long.MaxValue;
+        info["Upload"] = long.MaxValue;
+        Ok(Plan.Parse(provider).Exhausted == true);
         var mock = new Mock();
         using (var c = new Controller(9090, "", CancellationToken.None, mock))
         {
             var s = await c.Read();
             Ok(s.Nodes.Count == 3 && s.Nodes.Contains(s.Current));
+            Ok((await c.ReadPlan(s)).Deadline == 1800000000);
             Ok(await c.Refresh(s) && mock.updates == 1);
             var ms = new Dictionary<string, int>();
             foreach (var n in s.Nodes)

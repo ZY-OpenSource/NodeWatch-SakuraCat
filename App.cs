@@ -29,6 +29,20 @@ class MonitorForm : Form
     readonly Timer timer = new Timer { Interval = 3000 };
     readonly NotifyIcon tray = new NotifyIcon { Icon = SystemIcons.Application, Text = "樱花猫节点监测", Visible = true };
     HashSet<string> pool = new HashSet<string>();
+    readonly Alerts alerts = new Alerts();
+    readonly DateTimePicker expiry = new DateTimePicker { ShowCheckBox = true, Format = DateTimePickerFormat.Custom, CustomFormat = "yyyy-MM-dd HH:mm", Checked = false };
+    long manualExpiry;
+    void Notify(string title, string message)
+    {
+        Log(title + " " + message);
+        try { Notice.Popup(title, message); }
+        catch (Exception) { Log("Windows 通知未能显示"); }
+    }
+    void CheckExpiry(long seconds, string source)
+    {
+        if (alerts.Expired(seconds, DateTimeOffset.UtcNow.ToUnixTimeSeconds()))
+            Notify(Notice.Expired, Notice.DateMessage(source, DateTimeOffset.FromUnixTimeSeconds(seconds).LocalDateTime));
+    }
     State displayed;
     bool busy, running, online, quitting;
     DateTime due;
@@ -148,6 +162,7 @@ class MonitorForm : Form
     }
     void Tick()
     {
+        if (running && manualExpiry > 0) CheckExpiry(manualExpiry, "手填到期时间");
         bool up = NetworkInterface.GetIsNetworkAvailable();
         if (!online && up)
             due = DateTime.MinValue;
@@ -186,6 +201,12 @@ class MonitorForm : Form
                     Log(updated ? "已请求更新关联 HTTP 订阅" : "未发现可单独更新的 HTTP 订阅，读取客户端现有节点");
                     if (updated)
                         await Task.Delay(1500, ct);
+                    var plan = await api.ReadPlan(initial);
+                    ct.ThrowIfCancellationRequested();
+                    if (manualExpiry == 0) CheckExpiry(plan.Deadline, "订阅到期时间");
+                    if (alerts.UsedUp(plan.Exhausted)) Notify(Notice.Quota, Notice.QuotaMessage);
+                    if (!plan.Exhausted.HasValue || (manualExpiry == 0 && plan.Deadline == 0))
+                        Log("未获取" + (!plan.Exhausted.HasValue ? "流量数据 " : "") + (manualExpiry == 0 && plan.Deadline == 0 ? "到期时间" : "") + "，缺失项不判断");
                 }
                 State s = await api.Read();
                 if (!initial.Same(s))
@@ -228,6 +249,8 @@ class MonitorForm : Form
                 if (valid.Count > 0)
                     Log("最低延迟 " + valid[0].Key + "  " + valid[0].Value + " ms");
                 Log("超时示例 " + (times.FirstOrDefault(x => x.Value == 0).Key ?? "无"));
+                if (mode == 2 && NetworkInterface.GetIsNetworkAvailable() && alerts.AllDown(times, list.Count))
+                    Notify(Notice.Down, Notice.DownMessage(list.Count));
                 var target = Policy.Target(s.Current, list, times);
                 if (mode == 1 || target == null)
                 {
@@ -256,7 +279,7 @@ class MonitorForm : Form
     public MonitorForm()
     {
         Directory.CreateDirectory(Folder);
-        Text = "樱花猫节点监测  ·  NodeWatch 0.1.2";
+        Text = "樱花猫节点监测  ·  NodeWatch 0.1.3";
         Font = new Font("Microsoft YaHei UI", 9);
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
@@ -265,7 +288,35 @@ class MonitorForm : Form
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        Add(new Label { Text = "樱花猫   /   节点选择", Font = new Font(Font.FontFamily, 15, FontStyle.Bold) }, 20, 15, 420, 38);
+        Add(new Label { Text = "樱花猫   /   节点选择", Font = new Font(Font.FontFamily, 15, FontStyle.Bold) }, 20, 15, 260, 38);
+        Info("手填到期时间", 289, 23, 98);
+        Add(expiry, 389, 18, 190, 28);
+        var apply = new Button { Text = "保存", Enabled = false };
+        Add(apply, 585, 17, 60, 30);
+        try
+        {
+            if (File.Exists(FileAt("expiry.txt")) && long.TryParse(File.ReadAllText(FileAt("expiry.txt")), out long saved) && saved > 0)
+            {
+                expiry.Value = DateTimeOffset.FromUnixTimeSeconds(saved).LocalDateTime;
+                expiry.Checked = true;
+                manualExpiry = saved;
+            }
+        }
+        catch { Log("到期时间读取失败，请重新设置"); }
+        expiry.ValueChanged += (sender, args) => apply.Enabled = true;
+        apply.Click += (sender, args) =>
+        {
+            try
+            {
+                long next = expiry.Checked ? new DateTimeOffset(expiry.Value).ToUnixTimeSeconds() : 0;
+                next -= next % 60;
+                Write("expiry.txt", new[] { next.ToString() });
+                manualExpiry = next;
+                Log(next > 0 ? "已保存手填到期时间 " + expiry.Text : "已取消手填，使用订阅到期时间");
+                apply.Enabled = false;
+            }
+            catch { Log("到期时间保存失败"); }
+        };
         Add(auto, 660, 17, 134, 28);
         Info("控制端口", 20, 67, 65);
         Add(port, 88, 63, 90, 26);
@@ -328,6 +379,12 @@ class MonitorForm : Form
     [STAThread]
     static void Main()
     {
+        if (Environment.GetCommandLineArgs().Contains("--demo") || string.Equals(Path.GetFileName(Application.ExecutablePath), "NW013Demo.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            Application.EnableVisualStyles();
+            Notice.Demo();
+            return;
+        }
         bool first;
         using (var m = new Mutex(true, @"Local\NodeWatchSakura_v1", out first))
         {
@@ -339,5 +396,86 @@ class MonitorForm : Form
             Application.EnableVisualStyles();
             Application.Run(new MonitorForm());
         }
+    }
+}
+
+sealed class Notice : Form
+{
+    public const string Expired = "樱花猫套餐已到期", Quota = "套餐已用尽", Down = "所有节点均不可用";
+    public const string QuotaMessage = "本期流量已用尽，请在樱花猫查看重置时间或续费。";
+    public static string DateMessage(string source, DateTime date) =>
+        source + "为 " + date.ToString("yyyy-MM-dd HH:mm") + "，请核对续费状态。";
+    public static string DownMessage(int count) =>
+        "监测名单内 " + count + " 个节点全部超时，请检查网络或樱花猫服务。";
+
+    static readonly List<Notice> active = new List<Notice>();
+    readonly Timer timeout = new Timer { Interval = 20000 };
+    protected override bool ShowWithoutActivation => true;
+
+    void LabelAt(string text, int x, int y, int w, int h, float size, Color color, bool bold = false)
+    {
+        Controls.Add(new Label { Text = text, Bounds = new Rectangle(x,y,w,h), ForeColor = color,
+            Font = new Font("Microsoft YaHei UI", size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel) });
+    }
+    void Card(string title, string message, int top)
+    {
+        Color accent = title == Down ? Color.FromArgb(184,87,9) : Color.FromArgb(196,41,76);
+        Controls.Add(new Panel { BackColor = accent, Bounds = new Rectangle(20,top+18,4,60) });
+        LabelAt(title, 40,top+13,390,31,20,Color.FromArgb(24,35,56),true);
+        LabelAt(message,40,top+47,424,48,15,Color.FromArgb(65,80,102));
+    }
+    Notice(bool demo)
+    {
+        FormBorderStyle = FormBorderStyle.FixedSingle;
+        ControlBox = false;
+        Text = "";
+        ShowInTaskbar = false;
+        TopMost = true;
+        BackColor = Color.White;
+        ClientSize = new Size(484,demo ? 354 : 146);
+        StartPosition = demo ? FormStartPosition.CenterScreen : FormStartPosition.Manual;
+        Controls.Add(new Panel { BackColor = Color.FromArgb(239,244,251), Bounds = new Rectangle(0,0,484,46) });
+        LabelAt("NodeWatch   /   樱花猫",20,12,225,26,15,Color.FromArgb(36,77,145),true);
+        Controls[1].BackColor = Controls[0].BackColor;
+        Controls[1].BringToFront();
+        if (demo)
+        {
+            LabelAt("通知演示 · 模拟数据",265,13,155,25,14,Color.DarkSlateBlue);
+            Controls[2].BackColor = Color.FromArgb(239,244,251);
+            Controls[2].BringToFront();
+        }
+        var close = new Button { Text = "×", FlatStyle = FlatStyle.Flat, Bounds = new Rectangle(438,5,36,36),
+            BackColor = Color.FromArgb(239,244,251), ForeColor = Color.DarkSlateGray, Font = new Font("Segoe UI",14) };
+        close.FlatAppearance.BorderSize = 0;
+        close.Click += (s,e) => Close();
+        Controls.Add(close);
+        close.BringToFront();
+        if (demo) timeout.Interval = 120000;
+        timeout.Tick += (s,e) => Close();
+        FormClosed += (s,e) => { timeout.Dispose(); active.Remove(this); };
+        Shown += (s,e) => timeout.Start();
+    }
+    public static void Popup(string title, string message)
+    {
+        var form = new Notice(false);
+        form.Card(title,message,46);
+        var area = Screen.PrimaryScreen.WorkingArea;
+        int y = area.Bottom - form.Height - 16;
+        while (active.Any(f => Math.Abs(f.Top - y) < form.Height + 8)) y -= form.Height + 8;
+        form.Location = new Point(area.Right - form.Width - 16,Math.Max(area.Top,y));
+        active.Add(form);
+        form.Show();
+    }
+    public static void Demo()
+    {
+        var form = new Notice(true);
+        var sample = new Alerts();
+        if (sample.Expired(100,101)) form.Card(Expired,DateMessage("订阅到期时间",DateTime.Today),46);
+        if (sample.UsedUp(true)) form.Card(Quota,QuotaMessage,148);
+        if (sample.AllDown(Enumerable.Range(1,88).ToDictionary(i => i.ToString(), i => 0),88))
+            form.Card(Down,DownMessage(88),250);
+        foreach (int y in new[] {148,250})
+            form.Controls.Add(new Panel { BackColor = Color.FromArgb(224,230,240), Bounds = new Rectangle(20,y,444,1) });
+        Application.Run(form);
     }
 }
