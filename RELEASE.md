@@ -1,10 +1,10 @@
-本次更新：保持旧版运行，解压并打开新版，确认后自动备份、升级并重启。
+本次更新：改进樱花猫自动识别，连接失败时显示原因和重试次数。
 
 [下载最新版 Windows 压缩包](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest/download/NodeWatch-SakuraCat-Windows.zip) · [版本说明与校验值](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest/download/SHA256SUMS.txt) · [历史版本](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat#历史版本)
 
 解压后运行 NodeWatchSakura.exe。适用于 Windows 10 / 11 和 .NET Framework 4.8。
 
-**v0.1.4 及更早版本如何升级到最新版**
+**如何升级到最新版（含 v0.1.4 及更早版本）**
 
 1. [下载最新版 Windows 压缩包](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest/download/NodeWatch-SakuraCat-Windows.zip)，无需逐版升级。
 2. 保持旧版运行，将压缩包完整解压到另一个文件夹，双击其中的 `NodeWatchSakura.exe`。
@@ -14,9 +14,11 @@
 
 升级后将保留原有设置和节点名单，无需重新配置。
 
-## v0.2.1 升级确认
+## v0.2.2 自动识别与重试
 
-打开新版时，NodeWatch 会显示正在运行的旧版版本号和安装位置。选择「是」后，程序会备份原文件，在原目录完成升级并重启。选择「否」可继续使用旧版。
+支持识别文件名带版本号或副本编号的樱花猫客户端。自动检测时，如果能确认上次使用的端口仍属于客户端或其核心进程，程序会尝试重新验证该接口。
+
+连接失败时，面板显示重试次数，运行记录会区分未识别到进程、接口冲突和端口变化等情况。连接恢复后自动继续监测。
 
 ---
 

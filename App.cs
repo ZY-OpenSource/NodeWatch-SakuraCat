@@ -77,6 +77,8 @@ public partial class MonitorWindow : Window
     }
     State displayed;
     bool busy, quitting, waiting;
+    int previousPort, failures;
+    string lastFailure;
     readonly MonitorSchedule schedule = new MonitorSchedule();
     bool running { get => schedule.Enabled; set => schedule.Enabled = value; }
     bool automatic { get => schedule.Automatic; set => schedule.Automatic = value; }
@@ -128,6 +130,7 @@ public partial class MonitorWindow : Window
         key.Password = Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(a[1]), null, DataProtectionScope.CurrentUser));
         all.IsChecked = bool.Parse(a[2]);
         schedule.Restore(a, File.Exists(FileAt("pool.txt")));
+        if (automatic && a.Length > 4 && bool.Parse(a[4])) previousPort = PortNumber;
         if (!automatic) bound = Binding();
     }
     void PaintNodes(State s)
@@ -230,6 +233,7 @@ public partial class MonitorWindow : Window
                 running = false;
                 cancellation?.Cancel();
                 waiting = false;
+                failures = 0;
                 status.Text = "已暂停";
                 Persist();
                 Log("已暂停");
@@ -360,33 +364,32 @@ public partial class MonitorWindow : Window
         cancellation = new CancellationTokenSource();
         var ct = cancellation.Token;
         bool discovering = detectNow || automatic, connected = false;
+        string reason = null;
         try
         {
             Endpoint found = null;
             if (discovering)
             {
                 if (mode == 0 || !waiting) Log("正在检测樱花猫控制接口…");
-                found = await Task.Run(() => WindowsDiscovery.Find(ct), ct);
+                int saved = previousPort;
+                found = await Task.Run(() => WindowsDiscovery.Find(ct, saved), ct);
                 ct.ThrowIfCancellationRequested();
-                if (found == null)
-                {
-                    if (mode != 2 || !waiting) Log("未找到唯一可确认的樱花猫控制接口，请确认客户端已启动。");
-                    return;
-                }
             }
             using (var api = new Controller(found?.Port ?? PortNumber, found?.Key ?? key.Password.Trim(), ct))
             {
                 var initial = await api.Read();
                 ct.ThrowIfCancellationRequested();
                 connected = true;
+                failures = 0;
+                previousPort = found?.Port ?? PortNumber;
                 if (found != null)
                 {
-                    bool changed = !automatic || PortNumber != found.Port || key.Password != found.Key;
+                    bool changed = !automatic || port.Text != found.Port.ToString() || key.Password != found.Key;
                     PortNumber = found.Port;
                     key.Password = found.Key;
                     automatic = true;
                     discovering = false;
-                    if (changed || mode == 0)
+                    if (changed || mode == 0 || waiting)
                         Log("已验证控制端口 " + found.Port + (found.Key.Length == 0 ? "，接口无需密钥" : "，已回填密钥"));
                     if ((changed || !File.Exists(FileAt("settings.txt"))) && mode != 0) Persist();
                 }
@@ -486,7 +489,11 @@ public partial class MonitorWindow : Window
             }
         }
         catch (OperationCanceledException) { if (!ct.IsCancellationRequested) Log("控制接口响应超时，跳过本轮"); }
-        catch (InvalidOperationException ex) when (discovering && ex.Message.StartsWith("已找到樱花猫")) { Log(ex.Message); }
+        catch (DiscoveryFailure ex)
+        {
+            reason = ex.Message;
+            if (mode != 2) Log(reason);
+        }
         catch (Exception) when (discovering) { Log("自动检测未通过，请检查客户端配置、密钥和代理模式。原设置已保留。"); }
         catch (System.Net.Http.HttpRequestException) { Log("本地接口连接失败，请确认樱花猫已启动并开放 Clash 控制端口。"); }
         catch (Exception e) { Log(e is ArgumentException || e is InvalidOperationException ? "接口数据或参数无效，跳过本轮" : e.Message); }
@@ -495,8 +502,11 @@ public partial class MonitorWindow : Window
             if (mode == 2 && running && !connected && !ct.IsCancellationRequested)
             {
                 schedule.Retry(DateTime.UtcNow);
-                status.Text = "等待樱花猫控制接口，15 秒后自动重试。暂停后可手动配置";
-                if (!waiting) Log(status.Text);
+                failures++;
+                status.Text = "等待樱花猫控制接口，15 秒后第 " + failures + " 次重试。暂停后可手动配置";
+                if (failures <= 3 || failures % 10 == 0 || reason != lastFailure)
+                    Log((reason ?? "") + status.Text);
+                lastFailure = reason;
                 waiting = true;
             }
             if (ct.IsCancellationRequested) status.Text = "已暂停";

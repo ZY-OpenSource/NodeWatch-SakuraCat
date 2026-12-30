@@ -9,6 +9,11 @@ using System.Threading.Tasks;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
+sealed class DiscoveryFailure : Exception
+{
+    public DiscoveryFailure(string reason) : base(reason) { }
+}
+
 static class WindowsDiscovery
 {
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
@@ -110,19 +115,20 @@ static class WindowsDiscovery
         }
     }
 
-    public static async Task<Endpoint> Find(CancellationToken stop)
+    public static async Task<Endpoint> Find(CancellationToken stop, int previousPort)
     {
 
         var matches = new List<Endpoint>();
         var localPorts = new HashSet<int>();
+        var clientPorts = new HashSet<int>();
         int session = Process.GetCurrentProcess().SessionId;
         var roots = new HashSet<int>();
         using (var search = new ManagementObjectSearcher("SELECT Name,ProcessId FROM Win32_Process WHERE SessionId=" + session))
         using (var rows = search.Get())
             foreach (ManagementObject row in rows)
-                if (Regex.IsMatch((string)row["Name"], @"^(sakura[ _-]?cat|樱花猫|樱花喵)([-_ ]?(service|core|client|desktop))?\.exe$", RegexOptions.IgnoreCase))
+                if (Endpoint.IsClient((string)row["Name"]))
                     roots.Add((int)(uint)row["ProcessId"]);
-        if (roots.Count == 0) return null;
+        if (roots.Count == 0) throw new DiscoveryFailure("当前 Windows 会话中未识别到樱花猫进程，请核对客户端名称和登录用户。");
         var connected = new HashSet<int>();
         var owners = Listeners(roots, connected);
         // Only try unauthenticated GETs on connections already used by the client.
@@ -136,6 +142,7 @@ static class WindowsDiscovery
                 bool known = roots.Contains(pid) || Regex.IsMatch((string)row["Name"], @"^(clash|mihomo|sakura|core).*\.exe$", RegexOptions.IgnoreCase);
                 var ports = owners.Where(x => x.Value == pid).Select(x => x.Key).ToArray();
                 localPorts.UnionWith(ports);
+                if (known) clientPorts.UnionWith(ports);
                 if (!known || ports.Length == 0 || !(row["CommandLine"] is string command)) continue;
                 var args = Arguments(command);
                 foreach (var file in ExistingConfigs(args).DefaultIfEmpty())
@@ -146,14 +153,34 @@ static class WindowsDiscovery
                 }
             }
         stop.ThrowIfCancellationRequested();
-        if (matches.Count == 0 && localPorts.Count > 0 && localPorts.Count <= 12)
-            matches.AddRange(await Task.WhenAll(localPorts.Select(port => CheckOpenPort(port, stop))).ConfigureAwait(false));
+        if (matches.Count == 0)
+        {
+            if (localPorts.Count == 0)
+                throw new DiscoveryFailure("已识别樱花猫，尚未发现关联的本机监听端口。");
+            // Try the last port first only when it still belongs to the client or its core.
+            if (clientPorts.Contains(previousPort))
+            {
+                var previous = await CheckOpenPort(previousPort, stop).ConfigureAwait(false);
+                stop.ThrowIfCancellationRequested();
+                if (previous != null) matches.Add(previous);
+                localPorts.Remove(previousPort);
+            }
+            if (matches.Count == 0)
+            {
+                if (localPorts.Count > 12)
+                    throw new DiscoveryFailure("关联端口过多，无法确认控制接口。请暂停后核对高级设置。");
+                matches.AddRange(await Task.WhenAll(localPorts.Select(port => CheckOpenPort(port, stop))).ConfigureAwait(false));
+            }
+        }
         stop.ThrowIfCancellationRequested();
-        var selected = Endpoint.Unique(matches);
-        if (selected == null && matches.All(m => m == null))
-            throw new InvalidOperationException("已找到樱花猫，关联端口 " + localPorts.Count + " 个，未验证到可用接口。请检查本机密钥或手动填写。");
-        if (selected == null || !Listeners().TryGetValue(selected.Port, out int current)
-            || current != owners[selected.Port]) return null;
+        var selected = Endpoint.Select(matches, clientPorts.Contains(previousPort) ? previousPort : 0);
+        if (matches.All(m => m == null))
+            throw new DiscoveryFailure("已识别樱花猫，关联端口未通过接口验证。请检查控制接口、密钥和代理模式。");
+        if (selected == null)
+            throw new DiscoveryFailure("发现多个控制接口或配置冲突，无法唯一确认。请暂停后核对高级设置。");
+        if (!Listeners().TryGetValue(selected.Port, out int current)
+            || !Endpoint.SameOwner(owners[selected.Port], current))
+            throw new DiscoveryFailure("检测期间控制端口已关闭或所属进程发生变化。");
         return selected;
     }
 }

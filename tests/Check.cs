@@ -189,7 +189,8 @@ class Check
             var published = Updates.Parse(System.IO.File.ReadAllText(fixture)).Version;
             Console.WriteLine("GitHub release v" + published + ", update for v0.1.2: "
                 + Updates.ShouldPrompt(published, new Version("0.1.2.0"), "", false)
-                + ", update for v0.1.5: " + Updates.ShouldPrompt(published, new Version("0.1.5.0"), "", false));
+                + ", update for v0.1.5: " + Updates.ShouldPrompt(published, new Version("0.1.5.0"), "", false)
+                + ", manual update for v0.2.1: " + Updates.ShouldPrompt(published, new Version("0.2.1.0"), "", true));
         }
         var github = new ReleaseMock();
         var release = await Updates.Check(CancellationToken.None, github);
@@ -236,6 +237,19 @@ class Check
         Ok(Endpoint.Unique(new[] { detected, cli }) == null);
         Ok(Endpoint.Unique(new[] { detected, new Endpoint(9988, "conflict") }) == null);
         Ok(Endpoint.Unique(new[] { detected, detected }) == detected);
+        foreach (var client in new[] { "SakuraCat.exe", "樱花猫.exe", "樱花喵.exe", "SakuraCat 1.6.2.exe",
+            "SakuraCat (1).exe", "Sakura-Cat-Desktop-v1.6.2 (2).EXE", "SakuraCatCore.exe" })
+            Ok(Endpoint.IsClient(client));
+        foreach (var unrelated in new[] { "OtherSakuraCat.exe", "SakuraCatSetup.exe", "SakuraCat.exe.bak", "clash.exe", "SakuraCat (abc).exe" })
+            Ok(!Endpoint.IsClient(unrelated));
+        Ok(Endpoint.Select(new[] { detected, cli }, detected.Port) == detected);
+        Ok(Endpoint.Select(new[] { detected, cli }, 0) == null);
+        Ok(Endpoint.Select(new[] { detected, cli }, 9090) == null);
+        Ok(Endpoint.Select(new[] { detected, new Endpoint(detected.Port, "other") }, detected.Port) == null);
+        Ok(Endpoint.Select(new[] { cli, null }, detected.Port) == cli);
+        Ok(Endpoint.Select(new Endpoint[] { null }, detected.Port) == null);
+        Ok(Endpoint.SameOwner(101, 101) && !Endpoint.SameOwner(101, 102) && !Endpoint.SameOwner(-1, -1));
+        Ok(Updates.ShouldPrompt(new Version("0.2.2"), new Version("0.2.1.0"), "", true));
         var secured = new Mock { requiredKey = "demo#key" };
         using (var api = new Controller(detected.Port, detected.Key, CancellationToken.None, secured))
             Ok((await api.Read()).Group == "节点选择" && secured.puts == 0 && secured.updates == 0);

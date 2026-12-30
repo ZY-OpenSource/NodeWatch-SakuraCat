@@ -35,6 +35,19 @@ sealed class Endpoint
         return value;
     }
 
+    public static bool IsClient(string name) => Regex.IsMatch(name ?? "",
+        @"\A(?:sakura[ _-]?cat|樱花猫|樱花喵)(?:[-_ ]?(?:service|core|client|desktop))?(?:[ _-]+v?[0-9]+(?:\.[0-9]+){1,3})?(?: ?\([0-9]+\))?\.exe\z",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    // Only choose from current candidates. Never send a cached secret to a reused port.
+    public static Endpoint Select(IEnumerable<Endpoint> matches, int previousPort)
+    {
+        var valid = matches.Where(x => x != null).ToArray();
+        return Unique(valid) ?? Unique(valid.Where(x => x.Port == previousPort));
+    }
+
+    public static bool SameOwner(int before, int after) => before > 0 && before == after;
+
     public static Endpoint Unique(IEnumerable<Endpoint> candidates)
     {
         var distinct = candidates.Where(x => x != null).GroupBy(x => new { x.Port, x.Key }).Take(2).ToArray();
