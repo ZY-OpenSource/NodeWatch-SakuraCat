@@ -32,12 +32,20 @@
 
 v0.1.4 及更早版本需手动升级一次。下载 Windows 压缩包，从托盘右键退出旧版，再解压覆盖原目录的程序和配置文件，重新启动。保留原安装路径和 %LOCALAPPDATA%\NodeWatchSakura 数据目录，即可继续使用原设置和名单。程序不会自动下载或替换文件。
 
+## v0.2.0 监测面板
+
+顶部显示当前节点、延迟、可用数量和测速进度。右上角可切换深色或浅色，程序会记住选择。测速时操作按钮暂时禁用。自动监测期间，先暂停再调整名单或手动检测。
+
+节点延迟不超过 150 ms 显示绿色，151 至 300 ms 显示橙色，超过 300 ms 或超时显示红色。灰色横线表示尚无结果。只有明确超时才可能触发切换。
+
+展开「高级设置」可查看控制端口和掩码密钥。手填到期时间按本机时间输入，例如 2027-01-30 18:00，点击「保存」生效。
+
 ## 首次运行
 
 1. 将 Windows 压缩包解压到固定目录。运行环境为 Windows 10 / 11 和 .NET Framework 4.8。
 2. 启动客户端，在当前模式下选一个非香港的具体节点。
 3. 打开 NodeWatchSakura.exe 即可。程序自动识别控制接口、读取节点并启动监测。
-4. 可选设置包括登录时启动、暂停后调整名单和单次测速。关闭窗口会收至托盘。
+4. 首次使用默认开启「登录时启动」，取消后不会自动重新开启。升级保留原设置。可暂停后调整名单或单次测速。关闭窗口会收至托盘。
 
 详见 [使用说明](使用说明.txt)。
 
@@ -96,6 +104,7 @@ App.cs 管理窗口、托盘和检测周期。Core.cs 包含筛选、切换策�
 
 | 版本 | 主要变化 | 下载 |
 | --- | --- | --- |
+| [v0.2.0](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.2.0) | 新版监测面板支持深浅主题、实时进度和延迟分色，首次使用默认开启登录启动。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.2.0/NodeWatch-SakuraCat-Windows.zip) |
 | [v0.1.5](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.1.5) | 首次打开自动监测，连接失败自动重试，记住暂停状态，升级弹窗显示更新摘要。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.1.5/NodeWatch-SakuraCat-Windows.zip) |
 | [v0.1.4](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.1.4) | 自动识别控制端口和密钥。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.1.4/NodeWatch-SakuraCat-Windows.zip) |
 | [v0.1.3](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.1.3) | 新增套餐到期、流量用尽和全部节点超时提醒。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.1.3/NodeWatch-SakuraCat-Windows.zip) |

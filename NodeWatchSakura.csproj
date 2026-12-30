@@ -5,12 +5,15 @@
     <LangVersion>latest</LangVersion>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Deterministic>true</Deterministic>
-    <Version>0.1.5</Version>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationIcon>NodeWatch.ico</ApplicationIcon>
+    <Version>0.2.0</Version>
     <Product>NodeWatch SakuraCat</Product>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="App.cs;Core.cs;Json.cs;Discovery.cs;WindowsDiscovery.cs;Updates.cs" />
-    <Reference Include="System.Windows.Forms;System.Net.Http;System.Web.Extensions;System.Drawing;System.Security;System.Management" />
+    <Compile Include="App.cs;Notice.cs;Dashboard.cs;Core.cs;Json.cs;Discovery.cs;WindowsDiscovery.cs;Updates.cs" />
+    <Reference Include="System.Windows.Forms;System.Net.Http;System.Web;System.Web.Extensions;System.Drawing;System.Security;System.Management" />
   </ItemGroup>
 </Project>

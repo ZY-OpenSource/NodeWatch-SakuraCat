@@ -114,6 +114,12 @@ class Check
     }
     static async Task Main()
     {
+        Ok(Dashboard.DelayText(null) == "—" && Dashboard.DelayColor(null) == "Muted");
+        Ok(Dashboard.DelayText(-1) == "未知" && Dashboard.DelayColor(-1) == "Muted");
+        Ok(Dashboard.DelayText(0) == "超时" && Dashboard.DelayColor(0) == "Bad");
+        Ok(Dashboard.DelayText(150) == "150 ms" && Dashboard.DelayColor(150) == "Good");
+        Ok(Dashboard.DelayColor(151) == "Slow" && Dashboard.DelayColor(300) == "Slow");
+        Ok(Dashboard.DelayColor(301) == "Bad");
         var schedule = new MonitorSchedule();
         var now = DateTime.UtcNow;
         Ok(schedule.Enabled && schedule.Automatic);
