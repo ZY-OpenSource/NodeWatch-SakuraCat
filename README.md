@@ -112,6 +112,7 @@ App.cs 管理窗口、托盘和检测周期。Core.cs 包含筛选、切换策�
 
 | 版本 | 主要变化 | 下载 |
 | --- | --- | --- |
+| [v0.2.3](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.2.3) | 支持识别 com.sakuracat.app.exe，解决部分客户端已启动却未被识别的问题。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.2.3/NodeWatch-SakuraCat-Windows.zip) |
 | [v0.2.2](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.2.2) | 改进樱花猫自动识别和上次端口验证，显示连接失败原因与重试次数。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.2.2/NodeWatch-SakuraCat-Windows.zip) |
 | [v0.2.1](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.2.1) | 打开新版时可确认升级，自动备份原文件并重启。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.2.1/NodeWatch-SakuraCat-Windows.zip) |
 | [v0.2.0](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.2.0) | 新版监测面板支持深浅主题、实时进度和延迟分色，首次使用默认开启登录启动。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.2.0/NodeWatch-SakuraCat-Windows.zip) |
