@@ -5,12 +5,12 @@
     <LangVersion>latest</LangVersion>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Deterministic>true</Deterministic>
-    <Version>0.1.4</Version>
+    <Version>0.1.5</Version>
     <Product>NodeWatch SakuraCat</Product>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="App.cs;Core.cs;Json.cs;Discovery.cs;WindowsDiscovery.cs" />
+    <Compile Include="App.cs;Core.cs;Json.cs;Discovery.cs;WindowsDiscovery.cs;Updates.cs" />
     <Reference Include="System.Windows.Forms;System.Net.Http;System.Web.Extensions;System.Drawing;System.Security;System.Management" />
   </ItemGroup>
 </Project>

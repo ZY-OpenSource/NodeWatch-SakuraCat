@@ -46,8 +46,10 @@ class MonitorForm : Form
             Notify(Notice.Expired, Notice.DateMessage(source, DateTimeOffset.FromUnixTimeSeconds(seconds).LocalDateTime));
     }
     State displayed;
-    bool busy, running, online, quitting, automatic;
-    DateTime due;
+    bool busy, quitting, waiting;
+    readonly MonitorSchedule schedule = new MonitorSchedule();
+    bool running { get => schedule.Enabled; set => schedule.Enabled = value; }
+    bool automatic { get => schedule.Automatic; set => schedule.Automatic = value; }
     string bound = "";
     CancellationTokenSource cancellation;
     string Binding()
@@ -90,7 +92,7 @@ class MonitorForm : Form
     void Persist()
     {
         var token = Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(key.Text), null, DataProtectionScope.CurrentUser));
-        Write("settings.txt", new[] { port.Value.ToString(), token, all.Checked.ToString(), running.ToString(), automatic.ToString() });
+        Write("settings.txt", new[] { port.Value.ToString(), token, all.Checked.ToString(), running.ToString(), automatic.ToString(), "v2" });
     }
     void LoadSettings()
     {
@@ -102,8 +104,8 @@ class MonitorForm : Form
         port.Value = int.Parse(a[0]);
         key.Text = Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(a[1]), null, DataProtectionScope.CurrentUser));
         all.Checked = bool.Parse(a[2]);
-        running = bool.Parse(a[3]);
-        automatic = a.Length > 4 && bool.Parse(a[4]);
+        schedule.Restore(a, File.Exists(FileAt("pool.txt")));
+        if (!automatic) bound = Binding();
     }
     void PaintNodes(State s)
     {
@@ -135,9 +137,9 @@ class MonitorForm : Form
         port.Enabled = key.Enabled = read.Enabled = detect.Enabled = idle;
         all.Enabled = save.Enabled = check.Enabled = idle && ready;
         nodes.Enabled = idle && ready && !all.Checked;
-        start.Enabled = !Preview && (running || (idle && ready));
+        start.Enabled = !Preview && (running || (idle && (Binding() == bound || automatic)));
         start.Text = running ? "暂停监测" : "启动监测";
-        tray.Text = running ? "樱花猫 · 监测中" : "樱花猫 · 已暂停";
+        tray.Text = running ? (waiting ? "樱花猫 · 等待连接" : "樱花猫 · 监测中") : "樱花猫 · 已暂停";
     }
     void Toggle()
     {
@@ -147,15 +149,17 @@ class MonitorForm : Form
             {
                 running = false;
                 cancellation?.Cancel();
+                waiting = false;
+                status.Text = "已暂停";
                 Persist();
                 Log("已暂停");
             }
-            else if (!busy && displayed != null && Binding() == bound)
+            else if (!busy && (automatic || Binding() == bound))
             {
-                SavePool();
+                if (displayed != null && Binding() == bound) SavePool();
                 running = true;
                 Persist();
-                due = DateTime.MinValue;
+                schedule.Due = DateTime.MinValue;
                 Log("已启用，每 5 分钟检测");
                 Tick();
             }
@@ -163,16 +167,95 @@ class MonitorForm : Form
         catch (Exception e) { running = false; Log(e.Message); }
         ControlsState();
     }
+    readonly Button update = new Button { Text = "检查更新" };
+    readonly ToolStripMenuItem updateMenu = new ToolStripMenuItem("检查更新");
+    readonly CancellationTokenSource lifetime = new CancellationTokenSource();
+    DateTime nextUpdate = DateTime.MinValue;
+    Form updatePrompt;
+    async void CheckUpdates(bool manual)
+    {
+        if (lifetime.IsCancellationRequested || Preview || !update.Enabled) return;
+        if (updatePrompt != null) { if (manual) updatePrompt.Activate(); return; }
+        update.Enabled = updateMenu.Enabled = false;
+        update.Text = "检查中…";
+        try
+        {
+            var latest = await Task.Run(() => Updates.Check(lifetime.Token));
+            if (lifetime.IsCancellationRequested) return;
+            nextUpdate = DateTime.UtcNow.AddDays(1);
+            string dismissed = "";
+            if (!manual && File.Exists(FileAt("dismissed.txt")))
+                dismissed = File.ReadAllText(FileAt("dismissed.txt")).Trim();
+            if (Updates.ShouldPrompt(latest.Version, Updates.Current, dismissed, manual))
+                ShowUpdate(latest.Version, latest.Summary);
+            else if (manual) Log("当前版本 v" + Updates.Current.ToString(3) + "，暂无更新。");
+        }
+        catch (Exception)
+        {
+            if (lifetime.IsCancellationRequested) return;
+            nextUpdate = DateTime.UtcNow.AddHours(1);
+            Log("无法检查 GitHub 更新，稍后重试。节点监测不受影响。");
+        }
+        finally
+        {
+            if (!lifetime.IsCancellationRequested)
+            {
+                update.Enabled = updateMenu.Enabled = true;
+                update.Text = "检查更新";
+            }
+        }
+    }
+    void ShowUpdate(Version latest, string summary)
+    {
+        Log("发现新版 v" + latest + "，可在 GitHub 下载。");
+        var dialog = new Form {
+            Text = "NodeWatch 有新版本", Font = Font, AutoScaleDimensions = new SizeF(96, 96), AutoScaleMode = AutoScaleMode.Dpi, ClientSize = new Size(425, 194),
+            StartPosition = FormStartPosition.CenterScreen, FormBorderStyle = FormBorderStyle.FixedDialog,
+            MaximizeBox = false, MinimizeBox = false
+        };
+        var open = new Button { Text = "前往 GitHub 下载", Bounds = new Rectangle(254, 142, 150, 34) };
+        var later = new Button { Text = "稍后提醒", Bounds = new Rectangle(136, 142, 108, 34) };
+        var skip = new Button { Text = "跳过此版本", Bounds = new Rectangle(18, 142, 108, 34) };
+        dialog.Controls.Add(new Label { Text = "当前版本 v" + Updates.Current.ToString(3) + "     最新正式版 v" + latest,
+            Bounds = new Rectangle(20, 15, 390, 24) });
+        dialog.Controls.Add(new Label { Text = "本次更新　" + summary, UseMnemonic = false,
+            AutoEllipsis = true, Bounds = new Rectangle(20, 48, 390, 46) });
+        dialog.Controls.Add(new Label { Text = "下载后请从托盘退出旧版，再解压覆盖原程序。",
+            Bounds = new Rectangle(20, 105, 390, 25) });
+        dialog.Controls.AddRange(new Control[] { open, later, skip });
+        open.Click += (s, e) =>
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Updates.Release + latest) { UseShellExecute = true });
+                dialog.Close();
+            }
+            catch { MessageBox.Show(dialog, "请在浏览器打开 " + Updates.Release + latest); }
+        };
+        later.Click += (s, e) => dialog.Close();
+        skip.Click += (s, e) =>
+        {
+            try { Write("dismissed.txt", new[] { latest.ToString() }); }
+            catch { Log("未能保存跳过设置。"); }
+            dialog.Close();
+        };
+        dialog.FormClosed += (s, e) => updatePrompt = null;
+        updatePrompt = dialog;
+        dialog.Show();
+    }
     void Tick()
     {
         if (running && manualExpiry > 0) CheckExpiry(manualExpiry, "手填到期时间");
         bool up = NetworkInterface.GetIsNetworkAvailable();
-        if (!online && up)
-            due = DateTime.MinValue;
-        online = up;
-        if (!up || busy || !running || DateTime.UtcNow < due)
-            return;
-        due = DateTime.UtcNow.AddMinutes(5);
+        if (up && DateTime.UtcNow >= nextUpdate) CheckUpdates(false);
+        if (running && !up && !busy && !waiting)
+        {
+            waiting = true;
+            status.Text = "等待网络连接，联网后自动继续";
+            ControlsState();
+        }
+        if (!schedule.Begin(DateTime.UtcNow, up, busy)) return;
+        status.Text = automatic ? "正在自动检测樱花猫…" : "正在连接控制接口…";
         Run(2);
     }
     async void Run(int mode, bool detectNow = false)
@@ -183,18 +266,18 @@ class MonitorForm : Form
         ControlsState();
         cancellation = new CancellationTokenSource();
         var ct = cancellation.Token;
-        bool discovering = detectNow || automatic;
+        bool discovering = detectNow || automatic, connected = false;
         try
         {
             Endpoint found = null;
             if (discovering)
             {
-                if (mode == 0) Log("正在检测樱花猫控制接口…");
+                if (mode == 0 || !waiting) Log("正在检测樱花猫控制接口…");
                 found = await Task.Run(() => WindowsDiscovery.Find(ct), ct);
                 ct.ThrowIfCancellationRequested();
                 if (found == null)
                 {
-                    Log("未找到唯一可确认的樱花猫控制接口。请启动客户端后重试，或手动填写端口和密钥。");
+                    if (mode != 2 || !waiting) Log("未找到唯一可确认的樱花猫控制接口，请确认客户端已启动。");
                     return;
                 }
             }
@@ -202,6 +285,7 @@ class MonitorForm : Form
             {
                 var initial = await api.Read();
                 ct.ThrowIfCancellationRequested();
+                connected = true;
                 if (found != null)
                 {
                     bool changed = !automatic || port.Value != found.Port || key.Text != found.Key;
@@ -211,7 +295,14 @@ class MonitorForm : Form
                     discovering = false;
                     if (changed || mode == 0)
                         Log("已验证控制端口 " + found.Port + (found.Key.Length == 0 ? "，接口无需密钥" : "，已回填密钥"));
-                    if (changed && mode != 0) Persist();
+                    if ((changed || !File.Exists(FileAt("settings.txt"))) && mode != 0) Persist();
+                }
+                if (mode == 2)
+                {
+                    if (waiting || displayed == null) Log("已连接樱花猫，开始监测，每 5 分钟检测一次");
+                    waiting = false;
+                    bound = Binding();
+                    PaintNodes(initial);
                 }
                 if (mode == 0)
                 {
@@ -237,12 +328,14 @@ class MonitorForm : Form
                         Log("未获取" + (!plan.Exhausted.HasValue ? "流量数据 " : "") + (manualExpiry == 0 && plan.Deadline == 0 ? "到期时间" : "") + "，缺失项不判断");
                 }
                 State s = await api.Read();
+                ct.ThrowIfCancellationRequested();
                 if (!initial.Same(s))
                 {
                     await Task.Delay(1500, ct);
                     if (!s.Same(await api.Read()) || s.Group != initial.Group || s.Mode != initial.Mode || s.Current != initial.Current)
                         throw new Exception("列表或选择变化，保留原名单并跳过");
                 }
+                ct.ThrowIfCancellationRequested();
                 bound = Binding();
                 PaintNodes(s);
                 var list = s.Nodes.Where(n => all.Checked || pool.Contains(n)).ToList();
@@ -298,7 +391,20 @@ class MonitorForm : Form
         catch (Exception) when (discovering) { Log("自动检测未通过，请检查客户端配置、密钥和代理模式。原设置已保留。"); }
         catch (System.Net.Http.HttpRequestException) { Log("本地接口连接失败，请确认樱花猫已启动并开放 Clash 控制端口。"); }
         catch (Exception e) { Log(e is ArgumentException || e is InvalidOperationException ? "接口数据或参数无效，跳过本轮" : e.Message); }
-        finally { busy = false; cancellation.Dispose(); cancellation = null; ControlsState(); }
+        finally
+        {
+            if (mode == 2 && running && !connected && !ct.IsCancellationRequested)
+            {
+                schedule.Retry(DateTime.UtcNow);
+                status.Text = "等待樱花猫控制接口，15 秒后自动重试。暂停后可手动配置";
+                if (!waiting) Log(status.Text);
+                waiting = true;
+            }
+            busy = false;
+            cancellation.Dispose();
+            cancellation = null;
+            ControlsState();
+        }
     }
     void Reveal()
     {
@@ -309,7 +415,7 @@ class MonitorForm : Form
     public MonitorForm()
     {
         Directory.CreateDirectory(Folder);
-        Text = "樱花猫节点监测  ·  NodeWatch 0.1.4";
+        Text = "樱花猫节点监测  ·  NodeWatch " + Updates.Current.ToString(3);
         Font = new Font("Microsoft YaHei UI", 9);
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
@@ -360,6 +466,10 @@ class MonitorForm : Form
         Add(all, 20, 143, 180, 29);
         Add(save, 220, 140, 105, 32);
         Info("运行记录", 345, 148, 180);
+        Add(update, 672, 140, 116, 32);
+        update.Enabled = updateMenu.Enabled = !Preview;
+        update.Click += (s, e) => CheckUpdates(true);
+        updateMenu.Click += (s, e) => CheckUpdates(true);
         Add(nodes, 20, 182, 305, 282);
         Add(log, 345, 182, 443, 282);
         Add(start, 665, 480, 123, 38);
@@ -369,7 +479,7 @@ class MonitorForm : Form
         {
             LoadSettings();
         }
-        catch { running = false; Log("配置读取失败，请重新读取并保存"); }
+        catch { running = automatic = false; Log("配置读取失败，请重新读取并保存"); }
         const string path = @"Software\Microsoft\Windows\CurrentVersion\Run";
         using (var k = Registry.CurrentUser.OpenSubKey(path))
         {
@@ -406,16 +516,18 @@ class MonitorForm : Form
         tray.DoubleClick += (s, e) => Reveal();
         tray.ContextMenuStrip = new ContextMenuStrip();
         tray.ContextMenuStrip.Items.Add("打开面板", null, (s, e) => Reveal());
+        tray.ContextMenuStrip.Items.Add(updateMenu);
         tray.ContextMenuStrip.Items.Add("暂停监测", null, (s, e) => { if (running) Toggle(); });
         tray.ContextMenuStrip.Items.Add("退出", null, (s, e) => { quitting = true; Close(); });
-        FormClosing += (s, e) => { if (!Preview && !quitting && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } else { cancellation?.Cancel(); tray.Dispose(); } };
+        FormClosing += (s, e) => { if (!Preview && !quitting && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } else { lifetime.Cancel(); updatePrompt?.Close(); cancellation?.Cancel(); tray.Dispose(); } };
         timer.Tick += (s, e) => Tick();
         timer.Start();
         ControlsState();
         Shown += (s, e) =>
         {
             if (Environment.GetCommandLineArgs().Contains("--tray")) Hide();
-            if (!running && (automatic || !File.Exists(FileAt("settings.txt")))) Run(0, true);
+            if (Preview) Run(0, true);
+            else if (!running) status.Text = "已暂停";
             Tick();
         };
     }

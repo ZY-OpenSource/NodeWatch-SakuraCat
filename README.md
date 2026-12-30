@@ -2,9 +2,9 @@
 
 一个独立的 Windows 托盘工具，通过本机 Clash / Mihomo 兼容接口管理当前模式对应的策略组。项目与樱花猫运营方无关联。
 
-0.1.1 已在 Windows 樱花猫 1.6.2 全局模式下验证节点读取和测速。全局模式使用 GLOBAL，若它指向「节点选择」则跟随该组。规则模式使用「节点选择」，其他模式跳过。旧版 0.1.0 只支持「节点选择」，全局模式请使用新版。
+全局模式使用 GLOBAL，若它指向「节点选择」则跟随该组。规则模式使用「节点选择」，其他模式跳过。旧版 0.1.0 只支持「节点选择」，全局模式请使用新版。
 
-[下载 Windows 压缩包](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest/download/NodeWatch-SakuraCat-Windows.zip) · [版本说明与校验值](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest)
+[下载 Windows 压缩包](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest/download/NodeWatch-SakuraCat-Windows.zip) · [版本说明与校验值](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest) · [历史版本](#历史版本)
 
 ---
 
@@ -24,20 +24,30 @@
 
 ---
 
+## 更新提醒
+
+从 v0.1.5 起，程序在启动联网后检查 GitHub 最新正式版，之后每 24 小时检查一次。即使暂停节点监测或收至托盘也会检查。连接失败时一小时后重试，不影响节点监测。主界面和托盘菜单均可点「检查更新」。
+
+发现新版时，弹窗会显示简短的更新内容。可点「前往 GitHub 下载」打开发布页，或点「稍后提醒」等下次启动或定时检查。点「跳过此版本」后该版本不再自动提醒，手动检查仍可查看。检查只向项目的 GitHub 公共接口请求版本信息，不发送控制密钥、节点名单或订阅地址。
+
+v0.1.4 及更早版本需手动升级一次。下载 Windows 压缩包，从托盘右键退出旧版，再解压覆盖原目录的程序和配置文件，重新启动。保留原安装路径和 %LOCALAPPDATA%\NodeWatchSakura 数据目录，即可继续使用原设置和名单。程序不会自动下载或替换文件。
+
 ## 首次运行
 
 1. 将 Windows 压缩包解压到固定目录。运行环境为 Windows 10 / 11 和 .NET Framework 4.8。
 2. 启动客户端，在当前模式下选一个非香港的具体节点。
-3. 打开 NodeWatchSakura.exe，首次启动自动检测控制端口和密钥。旧版已保存手填设置时，点「自动检测」启用。
-4. 核对当前节点和名单。识别失败可手填控制端口和密钥，点「读取节点」。9090 仅为示例，不能填 HTTP 或 SOCKS 代理端口。
-5. 点「只测速一次」检查结果。想缩小范围时，取消「全部非香港节点」并勾选节点，保存名单。
-6. 点「启动监测」。需要自动启动时勾选「登录时启动」，客户端自身也需要设置自启。关闭窗口会收至托盘。
+3. 打开 NodeWatchSakura.exe 即可。程序自动识别控制接口、读取节点并启动监测。
+4. 可选设置包括登录时启动、暂停后调整名单和单次测速。关闭窗口会收至托盘。
 
 详见 [使用说明](使用说明.txt)。
 
 ## 自动检测
 
-0.1.4 支持自动检测本机控制端口和密钥。首次启动或暂停后点「自动检测」，成功时显示节点和端口，密钥以圆点显示。旧版手填设置默认保留。自动模式在下次启动及每轮监测时重新识别。手动修改端口或密钥并成功读取节点后改用手填设置。
+首次打开即自动检测控制端口和密钥，读取节点后开始监测。未联网时等待联网，控制接口未就绪时每 15 秒重试。连接后每 5 分钟检测一次。密钥以圆点显示。
+
+点「暂停监测」后，即使退出再打开也保持暂停。点「启动监测」恢复。升级时保留原有监测名单和运行中的手填设置。旧版未运行且没有保存名单时按首次使用处理，已有名单并停止监测时保留暂停状态。
+
+如需手动配置，先暂停，再填写控制端口和密钥，点「读取节点」核对后启动监测。要恢复自动识别，暂停后点「自动检测」，成功后启动监测。
 
 按当前 Windows 会话中的樱花猫进程、子进程和已有本机连接定位控制接口。尝试读取启动参数和指定的 YAML 配置，也检查 SakuraCat 应用数据目录下的常见配置。仅向与配置对应的进程所监听的本机端口发送该配置的密钥。找不到匹配配置时，若关联端口不超过 12 个，则尝试免密读取。无法确认唯一接口、认证失败或无法读取节点时保留原设置。检测本身不切换节点，不修改客户端配置。密钥由 Windows DPAPI 按当前用户加密保存，请勿分享密钥或配置文件。
 
@@ -78,3 +88,17 @@ App.cs 管理窗口、托盘和检测周期。Core.cs 包含筛选、切换策�
 
 自动判断套餐状态需要唯一关联订阅提供 subscriptionInfo 数据。未提供或节点列表无法读取时，不推断套餐状态。可在运行记录查看数据缺失提示。
 运行 NodeWatchSakura.exe --demo 可以单独预览三种模拟提醒，不连接客户端。
+
+
+## 历史版本
+
+点击版本号查看发布说明和 SHA-256 校验值，或直接下载对应的 Windows 压缩包。
+
+| 版本 | 主要变化 | 下载 |
+| --- | --- | --- |
+| [v0.1.5](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.1.5) | 首次打开自动监测，连接失败自动重试，记住暂停状态，升级弹窗显示更新摘要。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.1.5/NodeWatch-SakuraCat-Windows.zip) |
+| [v0.1.4](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.1.4) | 自动识别控制端口和密钥。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.1.4/NodeWatch-SakuraCat-Windows.zip) |
+| [v0.1.3](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.1.3) | 新增套餐到期、流量用尽和全部节点超时提醒。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.1.3/NodeWatch-SakuraCat-Windows.zip) |
+| [v0.1.2](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.1.2) | 用地区代码替代无法正常显示的国旗。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.1.2/NodeWatch-SakuraCat-Windows.zip) |
+| [v0.1.1](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.1.1) | 修正全局模式的策略组选择，切换前后核对节点。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.1.1/NodeWatch-SakuraCat-Windows.zip) |
+| [v0.1.0](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.1.0) | 首次发布，支持节点测速和超时切换，仅支持「节点选择」组。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.1.0/NodeWatch-SakuraCat-Windows.zip) |

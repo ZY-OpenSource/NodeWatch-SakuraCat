@@ -10,6 +10,36 @@ using System.Threading;
 using System.Threading.Tasks;
 using Map = System.Collections.Generic.Dictionary<string, object>;
 
+sealed class MonitorSchedule
+{
+    public bool Enabled = true;
+    public bool Automatic = true;
+    public DateTime Due;
+    bool online;
+
+    public void Restore(string[] settings, bool hasPool)
+    {
+        // Older versions wrote running=false even after a read-only first run.
+        // Starting manually always saved a pool. New settings explicitly record intent.
+        bool savedRunning = bool.Parse(settings[3]);
+        bool savedAuto = settings.Length > 4 && bool.Parse(settings[4]);
+        bool firstUse = settings.Length < 6 && !savedRunning && !hasPool;
+        Enabled = firstUse || savedRunning;
+        Automatic = firstUse || savedAuto;
+    }
+
+    public bool Begin(DateTime now, bool connected, bool busy)
+    {
+        if (connected && !online) Due = DateTime.MinValue;
+        online = connected;
+        if (!Enabled || busy || !connected || now < Due) return false;
+        Due = now.AddMinutes(5);
+        return true;
+    }
+
+    public void Retry(DateTime now) { Due = now.AddSeconds(15); }
+}
+
 // Preserve the exact controller name even if two labels look identical.
 sealed class NodeLabel
 {

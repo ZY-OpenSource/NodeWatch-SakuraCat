@@ -16,6 +16,7 @@ static class Json
             return e.EnumerateObject().ToDictionary(v => v.Name, v => Parse(v.Value));
         if (e.ValueKind == JsonValueKind.Array)
             return e.EnumerateArray().Select(Parse).ToArray();
+        if (e.ValueKind == JsonValueKind.True || e.ValueKind == JsonValueKind.False) return e.GetBoolean();
         return e.ToString();
     }
     public static Map Read(string data)
@@ -90,6 +91,18 @@ class Mock : HttpMessageHandler
         return new HttpResponseMessage(code) { Content = new StringContent(result, Encoding.UTF8, "application/json") };
     }
 }
+class ReleaseMock : HttpMessageHandler
+{
+    public bool clean;
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        clean = request.RequestUri.AbsoluteUri == Updates.Latest && request.Method == HttpMethod.Get
+            && request.Headers.Authorization == null && request.Headers.UserAgent.Any();
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) {
+            Content = new StringContent(@"{""tag_name"":""v0.1.10"",""body"":""本次更新：优化启动速度。\r\n其他内容"",""draft"":false,""prerelease"":false}")
+        });
+    }
+}
 class Check
 {
     static int count;
@@ -101,6 +114,69 @@ class Check
     }
     static async Task Main()
     {
+        var schedule = new MonitorSchedule();
+        var now = DateTime.UtcNow;
+        Ok(schedule.Enabled && schedule.Automatic);
+        Ok(!schedule.Begin(now, false, false));
+        Ok(schedule.Begin(now, true, false));
+        schedule.Retry(now);
+        Ok(!schedule.Begin(now.AddSeconds(14), true, false));
+        Ok(!schedule.Begin(now.AddSeconds(15), true, true));
+        Ok(schedule.Begin(now.AddSeconds(15), true, false));
+        Ok(!schedule.Begin(now.AddSeconds(314), true, false));
+        Ok(schedule.Begin(now.AddSeconds(315), true, false));
+        Ok(!schedule.Begin(now.AddSeconds(316), false, false));
+        Ok(schedule.Begin(now.AddSeconds(317), true, false));
+        var legacy = new[] { "9090", "", "True", "False" };
+        schedule.Restore(legacy, false);
+        Ok(schedule.Enabled && schedule.Automatic);
+        schedule.Restore(legacy, true);
+        Ok(!schedule.Enabled && !schedule.Automatic);
+        schedule.Restore(new[] { "39797", "", "True", "False", "True" }, false);
+        Ok(schedule.Enabled && schedule.Automatic);
+        schedule.Restore(new[] { "9090", "", "True", "False", "True", "v2" }, false);
+        Ok(!schedule.Enabled && schedule.Automatic);
+        Ok(!schedule.Begin(now.AddHours(1), true, false));
+        schedule.Restore(new[] { "39797", "", "False", "True", "False" }, true);
+        Ok(schedule.Enabled && !schedule.Automatic);
+        var fixture = Environment.GetEnvironmentVariable("NODEWATCH_RELEASE_JSON");
+        if (!string.IsNullOrEmpty(fixture))
+        {
+            var published = Updates.Parse(System.IO.File.ReadAllText(fixture)).Version;
+            Console.WriteLine("GitHub release v" + published + ", update for v0.1.2: "
+                + Updates.ShouldPrompt(published, new Version("0.1.2.0"), "", false)
+                + ", update for v0.1.5: " + Updates.ShouldPrompt(published, new Version("0.1.5.0"), "", false));
+        }
+        var github = new ReleaseMock();
+        var release = await Updates.Check(CancellationToken.None, github);
+        var latest = release.Version;
+        Ok(release.Summary == "优化启动速度。");
+        Ok(Updates.Brief(null) == Updates.Brief("下载链接") && Updates.Brief(null).Length > 0);
+        Ok(Updates.Brief("本次更新：  \n其他内容") == Updates.Brief(null));
+        Ok(Updates.Brief("## 标题\n本次更新: A & B   改进\n---") == "A & B 改进");
+        Ok(Updates.Brief("本次更新：" + new string('好', 41)) == new string('好', 39) + "…");
+        Ok(Updates.Brief("本次更新：" + new string('好', 38) + "😀多字").EndsWith("😀…"));
+        var notes = System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "RELEASE.md"));
+        var brief = Updates.Brief(notes);
+        Ok(brief != Updates.Brief(null) && !brief.EndsWith("…") && notes.Contains("本次更新：" + brief));
+        var current = new Version("0.1.5.0");
+        Ok(github.clean && latest.ToString() == "0.1.10");
+        Ok(Updates.ShouldPrompt(latest, current, "", false));
+        Ok(!Updates.ShouldPrompt(latest, current, "0.1.10", false));
+        Ok(Updates.ShouldPrompt(latest, current, "0.1.10", true));
+        Ok(Updates.ShouldPrompt(latest, current, "0.1.9", false));
+        Ok(!Updates.ShouldPrompt(new Version("0.1.5"), current, "", true));
+        Ok(!Updates.ShouldPrompt(new Version("0.1.4"), current, "", false));
+        foreach (var bad in new[] { "v0.2.0-rc1", "v0.2.0/redirect", "latest", "v0.2" })
+        {
+            try { Updates.Parse("{\"tag_name\":\"" + bad + "\",\"draft\":false,\"prerelease\":false}"); Ok(false); }
+            catch (FormatException) { Ok(true); }
+        }
+        foreach (var flags in new[] { "\"draft\":true,\"prerelease\":false", "\"draft\":false,\"prerelease\":true", "\"draft\":false" })
+        {
+            try { Updates.Parse("{\"tag_name\":\"v1.0.0\"," + flags + "}"); Ok(false); }
+            catch (FormatException) { Ok(true); }
+        }
         var args = new[] { "core.exe", "-d", @"C:\Sakura Cat" };
         var config = new[] { "mixed-port: 7890", "external-controller: '127.0.0.1:9988' # local", "secret: \"demo#key\"", "  secret: ignored" };
         var owned = new[] { 7890, 9988 };
