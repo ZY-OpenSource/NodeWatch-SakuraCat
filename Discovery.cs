@@ -35,8 +35,12 @@ sealed class Endpoint
         return value;
     }
 
+    // Match nonempty package segments, excluding installer and updater components.
+    const string PackagePart = @"(?!(?:setup|installer|updater|uninstall)(?=[. _-]))[a-z0-9_-]+";
+    const string PackageName = @"com\.sakuracat\." + PackagePart + @"(?:\." + PackagePart + ")*";
+
     public static bool IsClient(string name) => Regex.IsMatch(name ?? "",
-        @"\A(?:com\.sakuracat\.app|(?:sakura[ _-]?cat|樱花猫|樱花喵)(?:[-_ ]?(?:service|core|client|desktop))?)(?:[ _-]+v?[0-9]+(?:\.[0-9]+){1,3})?(?: ?\([0-9]+\))?\.exe\z",
+        @"\A(?:" + PackageName + @"|(?:sakura[ _-]?cat|樱花猫|樱花喵)(?:[-_ ]?(?:service|core|client|desktop))?)(?:[ _-]+v?[0-9]+(?:\.[0-9]+){1,3})?(?: ?\([0-9]+\))?\.exe\z",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     // Only choose from current candidates. Never send a cached secret to a reused port.

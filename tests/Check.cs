@@ -190,7 +190,7 @@ class Check
             Console.WriteLine("GitHub release v" + published + ", update for v0.1.2: "
                 + Updates.ShouldPrompt(published, new Version("0.1.2.0"), "", false)
                 + ", update for v0.1.5: " + Updates.ShouldPrompt(published, new Version("0.1.5.0"), "", false)
-                + ", manual update for v0.2.2: " + Updates.ShouldPrompt(published, new Version("0.2.2.0"), "", true));
+                + ", manual update for v0.2.3: " + Updates.ShouldPrompt(published, new Version("0.2.3.0"), "", true));
         }
         var github = new ReleaseMock();
         var release = await Updates.Check(CancellationToken.None, github);
@@ -239,10 +239,14 @@ class Check
         Ok(Endpoint.Unique(new[] { detected, detected }) == detected);
         foreach (var client in new[] { "SakuraCat.exe", "樱花猫.exe", "樱花喵.exe", "SakuraCat 1.6.2.exe",
             "SakuraCat (1).exe", "Sakura-Cat-Desktop-v1.6.2 (2).EXE", "SakuraCatCore.exe",
-            "com.sakuracat.app.exe", "COM.SakuraCat.App.EXE", "com.sakuracat.app (1).exe" })
+            "com.sakuracat.app.exe", "COM.SakuraCat.App.EXE", "com.sakuracat.app (1).exe",
+            "com.sakuracat.uuuu.exe", "com.sakuracat.windows.exe", "com.sakuracat.application.exe",
+            "com.sakuracat.app.desktop.exe", "com.sakuracat.win_64-beta-v1.2.3 (2).exe" })
             Ok(Endpoint.IsClient(client));
         foreach (var unrelated in new[] { "OtherSakuraCat.exe", "SakuraCatSetup.exe", "SakuraCat.exe.bak", "clash.exe", "SakuraCat (abc).exe",
-            "com.sakuracat.app.updater.exe", "comXsakuracatXapp.exe", "com.sakuracat.application.exe", "other.com.sakuracat.app.exe" })
+            "com.sakuracat.app.updater.exe", "comXsakuracatXapp.exe", "other.com.sakuracat.app.exe",
+            "com.sakuracat.exe", "com.sakuracat..exe", "com.sakuracat.app..desktop.exe",
+            "com.sakuracat.setup.exe", "com.sakuracat.uuuu.exe.bak", "com.sakuracat.app/other.exe" })
             Ok(!Endpoint.IsClient(unrelated));
         Ok(Endpoint.Select(new[] { detected, cli }, detected.Port) == detected);
         Ok(Endpoint.Select(new[] { detected, cli }, 0) == null);
