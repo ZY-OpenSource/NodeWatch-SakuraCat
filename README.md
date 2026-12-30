@@ -6,6 +6,24 @@
 
 [下载 Windows 压缩包](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest/download/NodeWatch-SakuraCat-Windows.zip) · [版本说明与校验值](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest)
 
+---
+
+<h2 align="center">特别鸣谢</h2>
+
+<p align="center">
+  <a href="https://github.com/Zt-4"><img src="https://avatars.githubusercontent.com/u/177910803?v=4&amp;s=240" width="120" height="120" alt="Zt-4 的 GitHub 头像"></a>
+</p>
+
+<h3 align="center"><a href="https://github.com/Zt-4">@Zt-4</a> · 项目共建者</h3>
+
+<p align="center">
+  感谢你参与 NodeWatch SakuraCat 的早期试用与建设。<br>
+  你提出的宝贵意见推动了控制端口自动识别功能的实现，<br>
+  让新用户省去了查找和填写控制端口的步骤。
+</p>
+
+---
+
 ## 首次运行
 
 1. 将 Windows 压缩包解压到固定目录。运行环境为 Windows 10 / 11 和 .NET Framework 4.8。

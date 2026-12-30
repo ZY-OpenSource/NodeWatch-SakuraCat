@@ -1,5 +1,23 @@
 下载 **NodeWatch-SakuraCat-Windows.zip**，解压后运行 NodeWatchSakura.exe。适用于 Windows 10 / 11 和 .NET Framework 4.8。
 
+---
+
+<h2 align="center">特别鸣谢</h2>
+
+<p align="center">
+  <a href="https://github.com/Zt-4"><img src="https://avatars.githubusercontent.com/u/177910803?v=4&amp;s=240" width="120" height="120" alt="Zt-4 的 GitHub 头像"></a>
+</p>
+
+<h3 align="center"><a href="https://github.com/Zt-4">@Zt-4</a> · 项目共建者</h3>
+
+<p align="center">
+  感谢你参与 NodeWatch SakuraCat 的早期试用与建设。<br>
+  你提出的宝贵意见推动了控制端口自动识别功能的实现，<br>
+  让新用户省去了查找和填写控制端口的步骤。
+</p>
+
+---
+
 0.1.4 支持自动检测本机控制端口和密钥。首次启动或暂停后点「自动检测」，成功时显示节点和端口，密钥以圆点显示。旧版手填设置默认保留。自动模式在下次启动及每轮监测时重新识别。手动修改端口或密钥并成功读取节点后改用手填设置。
 
 按当前 Windows 会话中的樱花猫进程、子进程和已有本机连接定位控制接口。尝试读取启动参数和指定的 YAML 配置，也检查 SakuraCat 应用数据目录下的常见配置。仅向与配置对应的进程所监听的本机端口发送该配置的密钥。找不到匹配配置时，若关联端口不超过 12 个，则尝试免密读取。无法确认唯一接口、认证失败或无法读取节点时保留原设置。检测本身不切换节点，不修改客户端配置。密钥由 Windows DPAPI 按当前用户加密保存，请勿分享密钥或配置文件。
