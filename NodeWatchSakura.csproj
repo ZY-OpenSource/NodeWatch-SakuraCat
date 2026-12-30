@@ -8,12 +8,12 @@
     <UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ApplicationIcon>NodeWatch.ico</ApplicationIcon>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <Product>NodeWatch SakuraCat</Product>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="App.cs;Notice.cs;Dashboard.cs;Core.cs;Json.cs;Discovery.cs;WindowsDiscovery.cs;Updates.cs" />
+    <Compile Include="App.cs;Notice.cs;Dashboard.cs;Core.cs;Json.cs;Discovery.cs;WindowsDiscovery.cs;Updates.cs;Upgrade.cs" />
     <Reference Include="System.Windows.Forms;System.Net.Http;System.Web;System.Web.Extensions;System.Drawing;System.Security;System.Management" />
   </ItemGroup>
 </Project>

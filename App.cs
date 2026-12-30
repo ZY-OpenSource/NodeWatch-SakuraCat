@@ -298,7 +298,7 @@ public partial class MonitorWindow : Window
         dialog.Resources["Accent"] = Resources["Accent"];
         stack.Children.Add(new TextBlock { Text = "v" + Updates.Current.ToString(3) + "   →   v" + latest, FontSize = 22, FontWeight = FontWeights.Bold });
         stack.Children.Add(new TextBlock { Text = "本次更新　" + summary, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,14,0,10) });
-        stack.Children.Add(new TextBlock { Text = "下载后请从托盘退出旧版，再解压覆盖原程序。", TextWrapping = TextWrapping.Wrap });
+        stack.Children.Add(new TextBlock { Text = "完整解压后打开新版程序，按提示升级。", TextWrapping = TextWrapping.Wrap });
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0,20,0,0) };
         stack.Children.Add(actions);
         Button ActionButton(string text)
@@ -676,6 +676,7 @@ public partial class MonitorWindow : Window
         if (Preview) Run(1, true);
         else if (!running) status.Text = "已暂停";
         Tick();
+        Upgrade.SignalReady();
     }
     [STAThread]
     static void Main()
@@ -691,7 +692,9 @@ public partial class MonitorWindow : Window
         {
             if (!first)
             {
-                MessageBox.Show("程序已运行，请双击托盘图标。");
+                m.Dispose(); // Release our duplicate handle before launching the replacement.
+                if (!Preview && !Environment.GetCommandLineArgs().Contains("--tray"))
+                    Upgrade.OnDuplicate(Forms.Application.ExecutablePath);
                 return;
             }
             Forms.Application.EnableVisualStyles();

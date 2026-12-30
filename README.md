@@ -4,7 +4,7 @@
 
 0.1.1 已在 Windows 樱花猫 1.6.2 全局模式下验证节点读取和测速。全局模式使用 GLOBAL，若它指向「节点选择」则跟随该组。规则模式使用「节点选择」，其他模式跳过。旧版 0.1.0 只支持「节点选择」，全局模式请使用新版。
 
-[下载 Windows 压缩包](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest/download/NodeWatch-SakuraCat-Windows.zip) · [版本说明与校验值](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest) · [历史版本](#历史版本)
+[下载最新版 Windows 压缩包](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest/download/NodeWatch-SakuraCat-Windows.zip) · [版本说明与校验值](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest) · [历史版本](#历史版本)
 
 ---
 
@@ -33,11 +33,12 @@
 **v0.1.4 及更早版本如何升级到最新版**
 
 1. [下载最新版 Windows 压缩包](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest/download/NodeWatch-SakuraCat-Windows.zip)，无需逐版升级。
-2. 在 Windows 右下角托盘中右键点击 NodeWatch，选择「退出」。
-3. 解压后，将 `NodeWatchSakura.exe` 和 `NodeWatchSakura.exe.config` 复制到原安装目录，替换同名文件。
-4. 打开原目录里的 `NodeWatchSakura.exe`，在标题栏确认版本号。
+2. 保持旧版运行，将压缩包完整解压到另一个文件夹，双击其中的 `NodeWatchSakura.exe`。
+3. 核对弹窗中的版本号和原安装位置，点击「是」。重启后，在标题栏确认版本号。
 
-保留 `%LOCALAPPDATA%\NodeWatchSakura` 数据目录，即可继续使用原设置和名单。程序不会自动下载或替换文件。
+如果没有出现升级确认框，请从系统托盘右键退出 NodeWatch，将解压后的 `NodeWatchSakura.exe` 和 `NodeWatchSakura.exe.config` 复制到原安装目录，替换同名文件后重新启动。
+
+升级后将保留原有设置和节点名单，无需重新配置。
 
 ## v0.2.0 监测面板
 
@@ -111,6 +112,7 @@ App.cs 管理窗口、托盘和检测周期。Core.cs 包含筛选、切换策�
 
 | 版本 | 主要变化 | 下载 |
 | --- | --- | --- |
+| [v0.2.1](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.2.1) | 打开新版时可确认升级，自动备份原文件并重启。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.2.1/NodeWatch-SakuraCat-Windows.zip) |
 | [v0.2.0](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.2.0) | 新版监测面板支持深浅主题、实时进度和延迟分色，首次使用默认开启登录启动。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.2.0/NodeWatch-SakuraCat-Windows.zip) |
 | [v0.1.5](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.1.5) | 首次打开自动监测，连接失败自动重试，记住暂停状态，升级弹窗显示更新摘要。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.1.5/NodeWatch-SakuraCat-Windows.zip) |
 | [v0.1.4](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.1.4) | 自动识别控制端口和密钥。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.1.4/NodeWatch-SakuraCat-Windows.zip) |

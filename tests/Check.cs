@@ -1,5 +1,6 @@
 using System;
 using System.Net;
+using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text;
@@ -112,8 +113,45 @@ class Check
             throw new Exception("failure " + count);
         count++;
     }
+    static void CheckUpgrade()
+    {
+        var root = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var src = Directory.CreateDirectory(Path.Combine(root, "新版")).FullName;
+            var dst = Directory.CreateDirectory(Path.Combine(root, "原目录")).FullName;
+            var a = Path.Combine(src, "NodeWatchSakura.exe");
+            var b = Path.Combine(dst, "NodeWatchSakura.exe");
+            var old = new Version("0.1.5.0");
+            var next = new Version("0.2.1.0");
+            Ok(Upgrade.Eligible(a, b, b, old, next));
+            Ok(!Upgrade.Eligible(a, b, a, old, next));
+            Ok(!Upgrade.Eligible(a, b, null, next, old));
+            Ok(!Upgrade.Eligible(a, b, null, next, next));
+            Ok(!Upgrade.Eligible(b, b, null, old, next));
+            File.WriteAllText(b, "old");
+            File.WriteAllText(b + ".config", "old-config");
+            File.WriteAllText(a, "new");
+            var steps = "";
+            void Run(bool fail) => Upgrade.Install(src, dst, () => steps += "stop", () =>
+            {
+                steps += "start";
+                if (fail) throw new IOException("failed");
+            }, () => steps += "restore");
+            try { Run(false); Ok(false); } catch (FileNotFoundException) { Ok(steps == ""); }
+            File.WriteAllText(a + ".config", "new-config");
+            try { Run(true); Ok(false); } catch (IOException) { Ok(steps == "stopstartrestore"); }
+            Ok(File.ReadAllText(b) == "old" && File.ReadAllText(b + ".config") == "old-config");
+            steps = "";
+            Run(false);
+            Ok(steps == "stopstart" && File.ReadAllText(b) == "new" && File.ReadAllText(b + ".config") == "new-config");
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
     static async Task Main()
     {
+        CheckUpgrade();
         Ok(Dashboard.DelayText(null) == "—" && Dashboard.DelayColor(null) == "Muted");
         Ok(Dashboard.DelayText(-1) == "未知" && Dashboard.DelayColor(-1) == "Muted");
         Ok(Dashboard.DelayText(0) == "超时" && Dashboard.DelayColor(0) == "Bad");
