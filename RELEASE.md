@@ -1,6 +1,17 @@
 本次更新：新版监测面板支持深浅主题、实时测速进度和节点延迟分色。
 
-下载 **NodeWatch-SakuraCat-Windows.zip**，解压后运行 NodeWatchSakura.exe。适用于 Windows 10 / 11 和 .NET Framework 4.8。
+[下载 Windows 压缩包](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.2.0/NodeWatch-SakuraCat-Windows.zip) · [版本说明与校验值](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.2.0/SHA256SUMS.txt) · [历史版本](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat#历史版本)
+
+解压后运行 NodeWatchSakura.exe。适用于 Windows 10 / 11 和 .NET Framework 4.8。
+
+**v0.1.4 及更早版本如何升级到最新版**
+
+1. [下载最新版 Windows 压缩包](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest/download/NodeWatch-SakuraCat-Windows.zip)，无需逐版升级。
+2. 在 Windows 右下角托盘中右键点击 NodeWatch，选择「退出」。
+3. 解压后，将 `NodeWatchSakura.exe` 和 `NodeWatchSakura.exe.config` 复制到原安装目录，替换同名文件。
+4. 打开原目录里的 `NodeWatchSakura.exe`，在标题栏确认版本号。
+
+保留 `%LOCALAPPDATA%\NodeWatchSakura` 数据目录，即可继续使用原设置和名单。程序不会自动下载或替换文件。
 
 ## v0.2.0 监测面板
 
@@ -31,8 +42,6 @@
 从 v0.1.5 起，程序在启动联网后检查 GitHub 最新正式版，之后每 24 小时检查一次。即使暂停节点监测或收至托盘也会检查。连接失败时一小时后重试，不影响节点监测。主界面和托盘菜单均可点「检查更新」。
 
 发现新版时，弹窗会显示简短的更新内容。可点「前往 GitHub 下载」打开发布页，或点「稍后提醒」等下次启动或定时检查。点「跳过此版本」后该版本不再自动提醒，手动检查仍可查看。检查只向项目的 GitHub 公共接口请求版本信息，不发送控制密钥、节点名单或订阅地址。
-
-v0.1.4 及更早版本需手动升级一次。下载 Windows 压缩包，从托盘右键退出旧版，再解压覆盖原目录的程序和配置文件，重新启动。保留原安装路径和 %LOCALAPPDATA%\NodeWatchSakura 数据目录，即可继续使用原设置和名单。程序不会自动下载或替换文件。
 
 首次打开即自动检测控制端口和密钥，读取节点后开始监测。未联网时等待联网，控制接口未就绪时每 15 秒重试。连接后每 5 分钟检测一次。密钥以圆点显示。
 

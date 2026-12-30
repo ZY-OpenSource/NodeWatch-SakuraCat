@@ -2,7 +2,7 @@
 
 一个独立的 Windows 托盘工具，通过本机 Clash / Mihomo 兼容接口管理当前模式对应的策略组。项目与樱花猫运营方无关联。
 
-全局模式使用 GLOBAL，若它指向「节点选择」则跟随该组。规则模式使用「节点选择」，其他模式跳过。旧版 0.1.0 只支持「节点选择」，全局模式请使用新版。
+0.1.1 已在 Windows 樱花猫 1.6.2 全局模式下验证节点读取和测速。全局模式使用 GLOBAL，若它指向「节点选择」则跟随该组。规则模式使用「节点选择」，其他模式跳过。旧版 0.1.0 只支持「节点选择」，全局模式请使用新版。
 
 [下载 Windows 压缩包](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest/download/NodeWatch-SakuraCat-Windows.zip) · [版本说明与校验值](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest) · [历史版本](#历史版本)
 
@@ -30,7 +30,14 @@
 
 发现新版时，弹窗会显示简短的更新内容。可点「前往 GitHub 下载」打开发布页，或点「稍后提醒」等下次启动或定时检查。点「跳过此版本」后该版本不再自动提醒，手动检查仍可查看。检查只向项目的 GitHub 公共接口请求版本信息，不发送控制密钥、节点名单或订阅地址。
 
-v0.1.4 及更早版本需手动升级一次。下载 Windows 压缩包，从托盘右键退出旧版，再解压覆盖原目录的程序和配置文件，重新启动。保留原安装路径和 %LOCALAPPDATA%\NodeWatchSakura 数据目录，即可继续使用原设置和名单。程序不会自动下载或替换文件。
+**v0.1.4 及更早版本如何升级到最新版**
+
+1. [下载最新版 Windows 压缩包](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest/download/NodeWatch-SakuraCat-Windows.zip)，无需逐版升级。
+2. 在 Windows 右下角托盘中右键点击 NodeWatch，选择「退出」。
+3. 解压后，将 `NodeWatchSakura.exe` 和 `NodeWatchSakura.exe.config` 复制到原安装目录，替换同名文件。
+4. 打开原目录里的 `NodeWatchSakura.exe`，在标题栏确认版本号。
+
+保留 `%LOCALAPPDATA%\NodeWatchSakura` 数据目录，即可继续使用原设置和名单。程序不会自动下载或替换文件。
 
 ## v0.2.0 监测面板
 
