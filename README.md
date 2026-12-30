@@ -59,7 +59,7 @@
 
 ## 自动检测
 
-首次打开即自动检测控制端口和密钥，读取节点后开始监测。未联网时等待联网，控制接口未就绪时每 15 秒重试，面板显示重试次数，运行记录显示失败原因。连接后每 5 分钟检测一次。密钥以圆点显示。
+首次打开即自动检测控制端口和密钥，读取节点后开始监测。未联网时等待联网，控制接口未就绪时每 15 秒重试，面板显示重试次数，「运行记录」顶部自动显示进程名、关联端口和接口验证结果。连接失败时可单独截图诊断区域，无需打开高级设置。连接后每 5 分钟检测一次。密钥以圆点显示。
 
 点「暂停监测」后，即使退出再打开也保持暂停。点「启动监测」恢复。升级时保留原有监测名单和运行中的手填设置。旧版未运行且没有保存名单时按首次使用处理，已有名单并停止监测时保留暂停状态。
 
@@ -112,6 +112,7 @@ App.cs 管理窗口、托盘和检测周期。Core.cs 包含筛选、切换策�
 
 | 版本 | 主要变化 | 下载 |
 | --- | --- | --- |
+| [v0.2.5](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.2.5) | 运行记录顶部新增自动诊断，显示进程、关联端口和接口验证结果。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.2.5/NodeWatch-SakuraCat-Windows.zip) |
 | [v0.2.4](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.2.4) | 支持识别以 com.sakuracat. 开头的单段和多段客户端进程名。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.2.4/NodeWatch-SakuraCat-Windows.zip) |
 | [v0.2.3](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.2.3) | 支持识别 com.sakuracat.app.exe，解决部分客户端已启动却未被识别的问题。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.2.3/NodeWatch-SakuraCat-Windows.zip) |
 | [v0.2.2](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/tag/v0.2.2) | 改进樱花猫自动识别和上次端口验证，显示连接失败原因与重试次数。 | [Windows ZIP](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/download/v0.2.2/NodeWatch-SakuraCat-Windows.zip) |

@@ -1,4 +1,4 @@
-本次更新：支持更多樱花猫进程名，修复部分客户端一直显示「等待连接」的问题。
+本次更新：新增自动诊断，在运行记录顶部查看连接结果和失败原因。
 
 [下载最新版 Windows 压缩包](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest/download/NodeWatch-SakuraCat-Windows.zip) · [版本说明与校验值](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat/releases/latest/download/SHA256SUMS.txt) · [历史版本](https://github.com/ZY-OpenSource/NodeWatch-SakuraCat#历史版本)
 
@@ -14,9 +14,9 @@
 
 升级后将保留原有设置和节点名单，无需重新配置。
 
-## v0.2.4 客户端识别
+## v0.2.5 自动诊断
 
-NodeWatch 现在能识别以 `com.sakuracat.` 开头的更多客户端文件名，包括 `com.sakuracat.windows.exe` 和 `com.sakuracat.app.desktop.exe`。识别后仍会核对端口归属并验证控制接口。
+保持樱花猫开启，NodeWatch 会在「运行记录」顶部显示识别到的进程名、关联端口和控制接口验证结果。如果一直显示「等待连接」，只需截取「自动诊断」区域反馈，无需查找端口或提供账号、密钥。
 
 ---
 

@@ -190,7 +190,7 @@ class Check
             Console.WriteLine("GitHub release v" + published + ", update for v0.1.2: "
                 + Updates.ShouldPrompt(published, new Version("0.1.2.0"), "", false)
                 + ", update for v0.1.5: " + Updates.ShouldPrompt(published, new Version("0.1.5.0"), "", false)
-                + ", manual update for v0.2.3: " + Updates.ShouldPrompt(published, new Version("0.2.3.0"), "", true));
+                + ", manual update for v0.2.4: " + Updates.ShouldPrompt(published, new Version("0.2.4.0"), "", true));
         }
         var github = new ReleaseMock();
         var release = await Updates.Check(CancellationToken.None, github);
@@ -259,11 +259,32 @@ class Check
         var secured = new Mock { requiredKey = "demo#key" };
         using (var api = new Controller(detected.Port, detected.Key, CancellationToken.None, secured))
             Ok((await api.Read()).Group == "节点选择" && secured.puts == 0 && secured.updates == 0);
+        var report = new ConnectionReport();
+        Ok(!report.Observe("chrome.exe") && !report.Observe(@"C:\private\SakuraCat.exe"));
+        Ok(!report.Observe("com.sakuracat.app.updater.exe"));
+        report.Scanned = true;
+        string missing = report.Render("未识别进程");
+        Ok(missing.Contains("疑似 com.sakuracat.app.updater.exe") && !missing.Contains("chrome") && !missing.Contains("private"));
+        Ok(report.Observe("com.sakuracat.uuuu.exe") && report.Observe("com.sakuracat.uuuu.exe"));
+        report.Ports(Array.Empty<int>());
+        Ok(report.Render("无端口").Contains("关联端口 无"));
+        report.Ports(new[] { 9988, 7890, 9988 });
+        report.Rejected(7890, new TaskCanceledException("private"));
+        Ok(ConnectionReport.Describe(new HttpRequestException("secret")).Equals("连接失败"));
+        Ok(!ConnectionReport.Describe(new Exception("private")).Contains("private"));
         bool rejected = false;
         using (var api = new Controller(9988, "incorrect", CancellationToken.None, new Mock { requiredKey = "demo#key" }))
             try { await api.Read(); }
-            catch (Exception ex) { rejected = ex.Message.Contains("401") && !ex.Message.Contains("incorrect"); }
+            catch (Exception ex) { report.Rejected(9988, ex); rejected = ex.Message.Contains("401") && !ex.Message.Contains("incorrect"); }
         Ok(rejected);
+        string failure = report.Render("未通过");
+        Ok(failure.Contains("进程 com.sakuracat.uuuu.exe\n关联端口 7890、9988\n"));
+        Ok(failure.Contains("7890 超时") && failure.Contains("9988 HTTP 401 需认证"));
+        Ok(!failure.Contains("private") && !failure.Contains("incorrect") && !failure.Contains("demo#key"));
+        report.Selected = 9988;
+        Ok(report.Render().Contains("控制接口 9988 验证通过") && !report.Render().Contains("超时"));
+        Ok(new ConnectionReport { Manual = true, Selected = 9090 }.Render().StartsWith("手动配置"));
+        Ok(Updates.ShouldPrompt(new Version("0.2.5"), new Version("0.2.4.0"), "", true));
         foreach (var n in new[] { "HK|中转", "🇭🇰线路", "香港", "Hong Kong", "HKG-01", "港服" })
             Ok(Policy.HongKong(n));
         var alerts = new Alerts();

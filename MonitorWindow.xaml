@@ -178,6 +178,7 @@
    <Border Grid.Column="2" Style="{StaticResource Card}">
     <DockPanel>
      <TextBlock Text="运行记录" FontWeight="Bold" FontSize="16" Height="30" Margin="0,4,0,6" DockPanel.Dock="Top"/>
+     <TextBlock x:Name="diagnosis" DockPanel.Dock="Top" Visibility="Collapsed" TextWrapping="Wrap" FontSize="12" LineHeight="18" Margin="0,0,0,8" Foreground="{DynamicResource Ink}"/>
      <TextBox x:Name="log" IsReadOnly="True" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Ink}" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" TextBlock.LineHeight="22" FontSize="12"/>
     </DockPanel>
    </Border>

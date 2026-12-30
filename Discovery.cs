@@ -86,3 +86,67 @@ sealed class Endpoint
         return new Endpoint(port, secret);
     }
 }
+
+// One attempt only. Never retain command lines, paths, response bodies or keys.
+sealed class ConnectionReport
+{
+    readonly HashSet<string> clients = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    readonly HashSet<string> hints = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    readonly SortedDictionary<int,string> errors = new SortedDictionary<int,string>();
+    string ports;
+    public int Selected;
+    public string Stage = "读取进程列表";
+    public bool Scanned;
+    public bool Manual;
+
+    public bool Observe(string name)
+    {
+        bool match = Endpoint.IsClient(name);
+        if (match) clients.Add(name);
+        else if (Regex.IsMatch(name ?? "", @"\A[\w. ()-]*(?:sakura[ _-]?cat|樱花猫|樱花喵)[\w. ()-]*\.exe\z",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            && !name.Equals("NodeWatchSakura.exe", StringComparison.OrdinalIgnoreCase))
+            hints.Add(name);
+        return match;
+    }
+
+    public void Ports(IEnumerable<int> values)
+    {
+        var list = values.Distinct().OrderBy(p => p).ToArray();
+        ports = list.Length == 0 ? "无" : Limit(list.Select(p => p.ToString()), 6);
+    }
+
+    static string Limit(IEnumerable<string> values, int max)
+    {
+        var items = values.Take(max + 1).ToArray();
+        return string.Join("、", items.Take(max)) + (items.Length > max ? " 等" : "");
+    }
+
+    public static string Describe(Exception ex)
+    {
+        if (ex is ControllerIssue issue) return issue.Summary;
+        if (ex is OperationCanceledException) return "超时";
+        if (ex is System.Net.Http.HttpRequestException) return "连接失败";
+        if (ex is UnauthorizedAccessException) return "权限不足";
+        if (ex is System.IO.IOException) return "读写失败";
+        return "异常（" + ex.GetType().Name + "）";
+    }
+
+    public void Rejected(int port, Exception ex)
+    {
+        lock (errors) errors[port] = Describe(ex);
+    }
+
+    public string Render(string failure = null)
+    {
+        string names = clients.Count > 0 ? Limit(clients.OrderBy(n => n), 3)
+            : !Scanned ? "未完成" : hints.Count > 0 ? "未匹配，疑似 " + Limit(hints.OrderBy(n => n), 2) : "未匹配";
+        string text = Manual ? "手动配置" : "自动诊断 · 进程 " + names;
+        if (ports != null) text += "\n关联端口 " + ports;
+        string target = Selected > 0 ? "控制接口 " + Selected : "控制接口";
+        if (failure == null) return text + "\n" + target + " 验证通过";
+        if (errors.Count > 0 && Selected == 0)
+            text += "\n" + Limit(errors.Select(e => e.Key + " " + e.Value), 4);
+        return text + "\n" + target + (Selected > 0 || errors.Count > 0 ? " 验证失败 · " : " 未确认 · ") + failure;
+    }
+}

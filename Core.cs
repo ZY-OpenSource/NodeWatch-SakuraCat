@@ -10,6 +10,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Map = System.Collections.Generic.Dictionary<string, object>;
 
+sealed class ControllerIssue : Exception
+{
+    public readonly string Summary;
+    public ControllerIssue(string message, string summary) : base(message) { Summary = summary; }
+}
+
 sealed class MonitorSchedule
 {
     public bool Enabled = true;
@@ -174,7 +180,7 @@ class Controller : IDisposable
     {
         object o;
         if (!m.TryGetValue(k, out o) || !(o is Map))
-            throw new Exception("缺少 " + k + "，请检查本地控制接口和分组名称");
+            throw new ControllerIssue("缺少 " + k + "，请检查本地控制接口和分组名称", "缺少节点或分组");
         return (Map)o;
     }
     async Task<Map> Request(string path, string body = null, bool test = false)
@@ -190,7 +196,8 @@ class Controller : IDisposable
                 {
                     if (test && ((int)res.StatusCode == 504 || Regex.IsMatch(data, @"timeout|timed out|deadline exceeded|超时", RegexOptions.IgnoreCase)))
                         return new Map { { "delay", 0 } };
-                    throw new Exception("接口返回 HTTP " + (int)res.StatusCode + "，请检查端口、密钥或客户端支持情况");
+                    throw new ControllerIssue("接口返回 HTTP " + (int)res.StatusCode + "，请检查端口、密钥或客户端支持情况",
+                        "HTTP " + (int)res.StatusCode + (res.StatusCode == System.Net.HttpStatusCode.Unauthorized ? " 需认证" : ""));
                 }
                 return body != null ? new Map() : Json.Read(data);
             }
@@ -200,17 +207,17 @@ class Controller : IDisposable
     {
         var mode = Str(await Request("configs"), "mode").ToLowerInvariant();
         if (mode != "rule" && mode != "global")
-            throw new Exception("当前未使用规则或全局代理，跳过");
+            throw new ControllerIssue("当前未使用规则或全局代理，跳过", "非规则或全局模式");
         var proxies = Obj(await Request("proxies"), "proxies");
         var nameOfGroup = Policy.Group;
         if (mode == "global" && Str(Obj(proxies, "GLOBAL"), "now") != Policy.Group)
             nameOfGroup = "GLOBAL";
         var group = Obj(proxies, nameOfGroup);
         if (!string.Equals(Str(group, "type"), "Selector", StringComparison.OrdinalIgnoreCase))
-            throw new Exception("节点选择不是手动选择组，停止");
+            throw new ControllerIssue("节点选择不是手动选择组，停止", "节点组不支持手选");
         var state = new State { Group = nameOfGroup, Mode = mode, Current = Str(group, "now") };
         if (state.Current == "" || !(group["all"] is IEnumerable) || group["all"] is string)
-            throw new Exception("无法读取节点选择");
+            throw new ControllerIssue("无法读取节点选择", "节点选择无效");
         foreach (string name in (IEnumerable)group["all"])
         {
             if (!proxies.ContainsKey(name))
@@ -222,14 +229,14 @@ class Controller : IDisposable
             if (!Policy.Eligible(name, Str(p, "type")) || p.ContainsKey("all"))
                 continue;
             if (state.Nodes.Contains(name))
-                throw new Exception("节点重名，停止");
+                throw new ControllerIssue("节点重名，停止", "节点重名");
             state.Nodes.Add(name);
             var provider = Str(p, "provider-name");
             if (provider != "")
                 state.Providers.Add(provider);
         }
         if (!state.Complete || state.Nodes.Count == 0)
-            throw new Exception("可用列表不完整或没有非香港节点，已跳过");
+            throw new ControllerIssue("可用列表不完整或没有非香港节点，已跳过", "节点列表不完整或无可用节点");
         return state;
     }
     public async Task<Plan> ReadPlan(State s)

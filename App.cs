@@ -364,7 +364,15 @@ public partial class MonitorWindow : Window
         cancellation = new CancellationTokenSource();
         var ct = cancellation.Token;
         bool discovering = detectNow || automatic, connected = false;
+        var report = new ConnectionReport { Manual = !discovering };
         string reason = null;
+        void ShowReport(string summary)
+        {
+            if (diagnosis.Text == summary) return;
+            diagnosis.Text = summary;
+            diagnosis.Visibility = Visibility.Visible;
+            Log(summary.Replace("\n", " · "));
+        }
         try
         {
             Endpoint found = null;
@@ -372,14 +380,17 @@ public partial class MonitorWindow : Window
             {
                 if (mode == 0 || !waiting) Log("正在检测樱花猫控制接口…");
                 int saved = previousPort;
-                found = await Task.Run(() => WindowsDiscovery.Find(ct, saved), ct);
+                found = await Task.Run(() => WindowsDiscovery.Find(ct, saved, report), ct);
                 ct.ThrowIfCancellationRequested();
             }
-            using (var api = new Controller(found?.Port ?? PortNumber, found?.Key ?? key.Password.Trim(), ct))
+            report.Stage = "读取节点";
+            report.Selected = found?.Port ?? PortNumber;
+            using (var api = new Controller(report.Selected, found?.Key ?? key.Password.Trim(), ct))
             {
                 var initial = await api.Read();
                 ct.ThrowIfCancellationRequested();
                 connected = true;
+                ShowReport(report.Render());
                 failures = 0;
                 previousPort = found?.Port ?? PortNumber;
                 if (found != null)
@@ -488,13 +499,13 @@ public partial class MonitorWindow : Window
                 status.Text = "已切换到 " + NodeLabel.Display(target);
             }
         }
-        catch (OperationCanceledException) { if (!ct.IsCancellationRequested) Log("控制接口响应超时，跳过本轮"); }
-        catch (DiscoveryFailure ex)
+        catch (Exception ex) when (!connected && !ct.IsCancellationRequested)
         {
-            reason = ex.Message;
-            if (mode != 2) Log(reason);
+            reason = ex is DiscoveryFailure ? ex.Message : report.Stage + " · " + ConnectionReport.Describe(ex);
+            ShowReport(report.Render(reason));
         }
-        catch (Exception) when (discovering) { Log("自动检测未通过，请检查客户端配置、密钥和代理模式。原设置已保留。"); }
+        catch (OperationCanceledException) { if (!ct.IsCancellationRequested) Log("控制接口响应超时，跳过本轮"); }
+        catch (Exception) when (ct.IsCancellationRequested) { }
         catch (System.Net.Http.HttpRequestException) { Log("本地接口连接失败，请确认樱花猫已启动并开放 Clash 控制端口。"); }
         catch (Exception e) { Log(e is ArgumentException || e is InvalidOperationException ? "接口数据或参数无效，跳过本轮" : e.Message); }
         finally
@@ -505,7 +516,7 @@ public partial class MonitorWindow : Window
                 failures++;
                 status.Text = "等待樱花猫控制接口，15 秒后第 " + failures + " 次重试。暂停后可手动配置";
                 if (failures <= 3 || failures % 10 == 0 || reason != lastFailure)
-                    Log((reason ?? "") + status.Text);
+                    Log(status.Text);
                 lastFailure = reason;
                 waiting = true;
             }
